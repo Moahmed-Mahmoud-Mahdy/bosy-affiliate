@@ -1,0 +1,202 @@
+// Bosy Affiliate - Database Schema
+// Affiliate / Reseller & Commission Order Management Platform
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         String   @default("MARKETER") // ADMIN | MARKETER
+  status       String   @default("PENDING")   // PENDING | APPROVED | REJECTED | ACTIVE | INACTIVE
+  phone        String?
+  governorate  String?
+  city         String?
+  address      String?
+  avatar       String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  products       Product[]
+  orders         Order[]
+  wallet         Wallet?
+  notifications  Notification[]
+  auditLogs      AuditLog[]
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  active      Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  products Product[]
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  images      String   @default("[]") // JSON array of image URLs
+  basePrice   Float
+  discount    Float    @default(0)
+  finalPrice  Float
+  active      Boolean  @default(true)
+  featured    Boolean  @default(false)
+  views       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id])
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  offers      Offer[]
+  orders      Order[]
+}
+
+model Offer {
+  id            String   @id @default(cuid())
+  name          String
+  discountType  String   @default("PERCENTAGE") // PERCENTAGE | FIXED
+  discountValue Float
+  startDate     DateTime
+  endDate       DateTime
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+}
+
+model Order {
+  id          String   @id @default(cuid())
+  orderNumber String   @unique
+  type        String   @default("PRODUCT") // PRODUCT | COMMISSION
+
+  // Customer data (embedded - BR-015: customer data isolated per marketer)
+  customerName           String
+  customerPhone          String
+  customerSecondaryPhone String?
+  customerGovernorate    String
+  customerCity           String
+  customerAddress        String
+  customerNotes          String?
+  customerReference      String?
+
+  // Product order fields
+  productId     String?
+  product       Product? @relation(fields: [productId], references: [id])
+  basePrice     Float?
+  sellingPrice  Float
+  marketerProfit Float
+
+  // Commission order fields
+  requestedProduct String?
+  description      String?
+  attachments      String? // JSON array
+
+  // Financial snapshot (BR-011: values frozen at approval)
+  actualCost     Float?  // for commission orders (admin-set)
+  shippingFee    Float   @default(0)
+  customerTotal  Float
+  depositAmount  Float   @default(0)
+  remainingAmount Float  @default(0)
+
+  // Status (BR-012: order status and payment status are separate)
+  orderStatus       String   @default("PENDING")
+  paymentMethod     String   @default("COD") // COD | DEPOSIT
+  paymentStatus     String   @default("UNPAID")
+  rejectionReason   String?
+  cancellationReason String?
+  approvedAt        DateTime?
+  approvedById      String?
+
+  // Relations
+  marketerId String
+  marketer   User    @relation(fields: [marketerId], references: [id])
+
+  shipping          Shipping?
+  walletTransaction WalletTransaction?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Shipping {
+  id             String   @id @default(cuid())
+  orderId        String   @unique
+  order          Order    @relation(fields: [orderId], references: [id])
+  shippingCompany String?
+  trackingNumber  String?
+  shippingStatus  String   @default("PENDING") // PENDING | SHIPPED | OUT_FOR_DELIVERY | DELIVERED | FAILED | RETURNED
+  shippedAt       DateTime?
+  deliveredAt     DateTime?
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Wallet {
+  id              String   @id @default(cuid())
+  marketerId      String   @unique
+  marketer        User     @relation(fields: [marketerId], references: [id])
+  totalEarnings   Float    @default(0)
+  pendingEarnings  Float   @default(0)
+  availableBalance Float   @default(0)
+  withdrawnAmount  Float   @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  transactions WalletTransaction[]
+}
+
+model WalletTransaction {
+  id        String   @id @default(cuid())
+  walletId  String
+  wallet    Wallet   @relation(fields: [walletId], references: [id])
+  type      String   @default("EARNING") // EARNING | WITHDRAWAL | ADJUSTMENT | REVERSAL
+  amount    Float
+  status    String   @default("PENDING") // PENDING | AVAILABLE | COMPLETED | CANCELLED
+  description String
+  orderId   String?  @unique
+  order     Order?   @relation(fields: [orderId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id])
+  title             String
+  message           String
+  type              String   @default("SYSTEM") // ORDER_STATUS | EARNING | SYSTEM | REGISTRATION
+  read              Boolean  @default(false)
+  relatedEntityType String?
+  relatedEntityId   String?
+  createdAt         DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?   @relation(fields: [userId], references: [id])
+  action    String
+  entity    String
+  entityId  String?
+  oldValue  String?
+  newValue  String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+}

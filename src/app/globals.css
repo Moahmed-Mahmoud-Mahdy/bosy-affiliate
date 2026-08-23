@@ -1,0 +1,182 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* Bosy Affiliate Brand Theme
+   Gold: #b89b5e  | Dark Brown: #2b211d | Dark Red: #5b0a19 | Cream: #f0ede4 */
+:root {
+  --radius: 0.625rem;
+  --background: #f0ede4;
+  --foreground: #2b211d;
+  --card: #ffffff;
+  --card-foreground: #2b211d;
+  --popover: #ffffff;
+  --popover-foreground: #2b211d;
+  --primary: #b89b5e;
+  --primary-foreground: #2b211d;
+  --secondary: #e8e2d4;
+  --secondary-foreground: #2b211d;
+  --muted: #e8e2d4;
+  --muted-foreground: #7a6f60;
+  --accent: #b89b5e;
+  --accent-foreground: #ffffff;
+  --destructive: #5b0a19;
+  --destructive-foreground: #ffffff;
+  --border: #d9d1c0;
+  --input: #d9d1c0;
+  --ring: #b89b5e;
+  --chart-1: #b89b5e;
+  --chart-2: #5b0a19;
+  --chart-3: #2b211d;
+  --chart-4: #c4a96a;
+  --chart-5: #8a6d3b;
+  --sidebar: #2b211d;
+  --sidebar-foreground: #f0ede4;
+  --sidebar-primary: #b89b5e;
+  --sidebar-primary-foreground: #2b211d;
+  --sidebar-accent: #3d2f29;
+  --sidebar-accent-foreground: #f0ede4;
+  --sidebar-border: #3d2f29;
+  --sidebar-ring: #b89b5e;
+}
+
+.dark {
+  --background: #2b211d;
+  --foreground: #f0ede4;
+  --card: #3d2f29;
+  --card-foreground: #f0ede4;
+  --popover: #3d2f29;
+  --popover-foreground: #f0ede4;
+  --primary: #b89b5e;
+  --primary-foreground: #2b211d;
+  --secondary: #3d2f29;
+  --secondary-foreground: #f0ede4;
+  --muted: #3d2f29;
+  --muted-foreground: #b8a890;
+  --accent: #b89b5e;
+  --accent-foreground: #2b211d;
+  --destructive: #8b1428;
+  --destructive-foreground: #ffffff;
+  --border: #4a3b33;
+  --input: #4a3b33;
+  --ring: #b89b5e;
+  --chart-1: #b89b5e;
+  --chart-2: #8b1428;
+  --chart-3: #f0ede4;
+  --chart-4: #c4a96a;
+  --chart-5: #8a6d3b;
+  --sidebar: #1f1815;
+  --sidebar-foreground: #f0ede4;
+  --sidebar-primary: #b89b5e;
+  --sidebar-primary-foreground: #2b211d;
+  --sidebar-accent: #3d2f29;
+  --sidebar-accent-foreground: #f0ede4;
+  --sidebar-border: #4a3b33;
+  --sidebar-ring: #b89b5e;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+  /* Custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--muted);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--primary);
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--accent);
+  }
+}
+
+/* Brand gradient */
+.bg-brand-gradient {
+  background: linear-gradient(135deg, #2b211d 0%, #3d2f29 50%, #5b0a19 100%);
+}
+
+.bg-gold-gradient {
+  background: linear-gradient(135deg, #b89b5e 0%, #c4a96a 100%);
+}
+
+.text-brand-gold {
+  color: #b89b5e;
+}
+
+.text-brand-cream {
+  color: #f0ede4;
+}
+
+.bg-brand-brown {
+  background-color: #2b211d;
+}
+
+.bg-brand-cream {
+  background-color: #f0ede4;
+}
+
+.bg-brand-gold {
+  background-color: #b89b5e;
+}
+
+.bg-brand-red {
+  background-color: #5b0a19;
+}
+
+/* Glassmorphism card */
+.glass-card {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(184, 155, 94, 0.2);
+}

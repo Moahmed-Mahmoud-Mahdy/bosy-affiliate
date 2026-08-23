@@ -1,0 +1,824 @@
+     1→'use client'
+     2→
+     3→import { useState, useEffect, useCallback, useMemo } from 'react'
+     4→import { PageHeader } from '@/components/shared/page-header'
+     5→import { EmptyState } from '@/components/shared/empty-state'
+     6→import { Button } from '@/components/ui/button'
+     7→import {
+     8→  Card,
+     9→  CardContent,
+    10→  CardHeader,
+    11→  CardTitle,
+    12→  CardDescription,
+    13→} from '@/components/ui/card'
+    14→import { Input } from '@/components/ui/input'
+    15→import { Label } from '@/components/ui/label'
+    16→import { Textarea } from '@/components/ui/textarea'
+    17→import { Badge } from '@/components/ui/badge'
+    18→import { Skeleton } from '@/components/ui/skeleton'
+    19→import { Separator } from '@/components/ui/separator'
+    20→import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+    21→import {
+    22→  Select,
+    23→  SelectContent,
+    24→  SelectItem,
+    25→  SelectTrigger,
+    26→  SelectValue,
+    27→} from '@/components/ui/select'
+    28→import { toast } from 'sonner'
+    29→import { useUIStore } from '@/stores/ui-store'
+    30→import { formatEGP, GOVERNORATES } from '@/lib/status-config'
+    31→import {
+    32→  ArrowLeft,
+    33→  Package,
+    34→  ShoppingBag,
+    35→  User,
+    36→  Wallet,
+    37→  Receipt,
+    38→  ImageIcon,
+    39→  TrendingUp,
+    40→  Truck,
+    41→  AlertCircle,
+    42→  Loader2,
+    43→  CheckCircle2,
+    44→  Banknote,
+    45→  PiggyBank,
+    46→} from 'lucide-react'
+    47→
+    48→interface CategoryRef {
+    49→  id: string
+    50→  name: string
+    51→}
+    52→
+    53→interface Product {
+    54→  id: string
+    55→  name: string
+    56→  description: string | null
+    57→  images: string
+    58→  basePrice: number
+    59→  discount: number
+    60→  finalPrice: number
+    61→  active: boolean
+    62→  featured: boolean
+    63→  category: CategoryRef | null
+    64→}
+    65→
+    66→function parseImages(images: string): string[] {
+    67→  if (!images) return []
+    68→  try {
+    69→    const parsed = JSON.parse(images)
+    70→    return Array.isArray(parsed) ? parsed.filter(Boolean) : []
+    71→  } catch {
+    72→    return []
+    73→  }
+    74→}
+    75→
+    76→interface CustomerForm {
+    77→  name: string
+    78→  phone: string
+    79→  secondaryPhone: string
+    80→  governorate: string
+    81→  city: string
+    82→  address: string
+    83→  notes: string
+    84→}
+    85→
+    86→const emptyCustomer: CustomerForm = {
+    87→  name: '',
+    88→  phone: '',
+    89→  secondaryPhone: '',
+    90→  governorate: '',
+    91→  city: '',
+    92→  address: '',
+    93→  notes: '',
+    94→}
+    95→
+    96→export function CreateProductOrder() {
+    97→  const { params, setView } = useUIStore()
+    98→  const productId: string | undefined = params?.productId
+    99→
+   100→  const [product, setProduct] = useState<Product | null>(null)
+   101→  const [loading, setLoading] = useState(true)
+   102→  const [notFound, setNotFound] = useState(false)
+   103→
+   104→  const [sellingPrice, setSellingPrice] = useState('')
+   105→  const [shippingFee, setShippingFee] = useState('60')
+   106→  const [paymentMethod, setPaymentMethod] = useState<'COD' | 'DEPOSIT'>('COD')
+   107→  const [depositAmount, setDepositAmount] = useState('0')
+   108→  const [customer, setCustomer] = useState<CustomerForm>(emptyCustomer)
+   109→  const [submitting, setSubmitting] = useState(false)
+   110→
+   111→  const loadProduct = useCallback(async () => {
+   112→    if (!productId) {
+   113→      setNotFound(true)
+   114→      setLoading(false)
+   115→      return
+   116→    }
+   117→    setLoading(true)
+   118→    try {
+   119→      const res = await fetch(`/api/products/${productId}`)
+   120→      if (!res.ok) {
+   121→        const data = await res.json()
+   122→        throw new Error(data.error || 'Failed to load product')
+   123→      }
+   124→      const data = await res.json()
+   125→      const p = data.product as Product
+   126→      setProduct(p)
+   127→      // Default selling price = final price (admin minimum) — encourage marketer to add margin
+   128→      setSellingPrice(String(p.finalPrice))
+   129→    } catch (e: any) {
+   130→      toast.error(e.message || 'Failed to load product')
+   131→      setNotFound(true)
+   132→    } finally {
+   133→      setLoading(false)
+   134→    }
+   135→  }, [productId])
+   136→
+   137→  useEffect(() => {
+   138→    loadProduct()
+   139→  }, [loadProduct])
+   140→
+   141→  const basePrice = product?.finalPrice || 0
+   142→  const sp = Number(sellingPrice || 0)
+   143→  const sf = Number(shippingFee || 0)
+   144→  const da = Number(depositAmount || 0)
+   145→
+   146→  const profit = sp - basePrice
+   147→  const sellingPriceError = sp > 0 && sp < basePrice
+   148→  const customerTotal = sp + sf
+   149→  const remaining = customerTotal - da
+   150→
+   151→  const customerErrors = useMemo(() => {
+   152→    const errs: Partial<Record<keyof CustomerForm, string>> = {}
+   153→    if (!customer.name.trim()) errs.name = 'Customer name is required'
+   154→    if (!customer.phone.trim()) errs.phone = 'Phone is required'
+   155→    if (!customer.governorate) errs.governorate = 'Governorate is required'
+   156→    if (!customer.city.trim()) errs.city = 'City is required'
+   157→    if (!customer.address.trim()) errs.address = 'Address is required'
+   158→    return errs
+   159→  }, [customer])
+   160→
+   161→  const canSubmit =
+   162→    !!product &&
+   163→    sp > 0 &&
+   164→    !sellingPriceError &&
+   165→    Object.keys(customerErrors).length === 0 &&
+   166→    !submitting
+   167→
+   168→  const handleSubmit = async () => {
+   169→    if (!product) return
+   170→    if (sp <= 0) {
+   171→      toast.error('Selling price must be greater than zero')
+   172→      return
+   173→    }
+   174→    if (sp < basePrice) {
+   175→      toast.error(
+   176→        `Selling price must be at least ${formatEGP(basePrice)} (base price)`
+   177→      )
+   178→      return
+   179→    }
+   180→    if (Object.keys(customerErrors).length > 0) {
+   181→      toast.error('Please fill in all required customer fields')
+   182→      return
+   183→    }
+   184→    if (paymentMethod === 'DEPOSIT' && da > customerTotal) {
+   185→      toast.error('Deposit cannot exceed the customer total')
+   186→      return
+   187→    }
+   188→    setSubmitting(true)
+   189→    try {
+   190→      const body = {
+   191→        type: 'PRODUCT',
+   192→        customerName: customer.name.trim(),
+   193→        customerPhone: customer.phone.trim(),
+   194→        customerSecondaryPhone: customer.secondaryPhone.trim() || undefined,
+   195→        customerGovernorate: customer.governorate,
+   196→        customerCity: customer.city.trim(),
+   197→        customerAddress: customer.address.trim(),
+   198→        customerNotes: customer.notes.trim() || undefined,
+   199→        productId: product.id,
+   200→        sellingPrice: sp,
+   201→        shippingFee: sf,
+   202→        paymentMethod,
+   203→        depositAmount: paymentMethod === 'DEPOSIT' ? da : 0,
+   204→      }
+   205→      const res = await fetch('/api/orders', {
+   206→        method: 'POST',
+   207→        headers: { 'Content-Type': 'application/json' },
+   208→        body: JSON.stringify(body),
+   209→      })
+   210→      const data = await res.json()
+   211→      if (!res.ok) throw new Error(data.error || 'Failed to create order')
+   212→      toast.success('Order submitted successfully', {
+   213→        description: `Order ${data.order?.orderNumber || ''} is now pending review.`,
+   214→      })
+   215→      setView('my-orders')
+   216→    } catch (e: any) {
+   217→      toast.error(e.message || 'Failed to create order')
+   218→    } finally {
+   219→      setSubmitting(false)
+   220→    }
+   221→  }
+   222→
+   223→  if (loading) {
+   224→    return (
+   225→      <div className="space-y-6">
+   226→        <Button variant="ghost" size="sm" disabled>
+   227→          <ArrowLeft className="h-4 w-4" /> Back
+   228→        </Button>
+   229→        <PageHeader title="Create Product Order" description="Loading..." />
+   230→        <div className="grid gap-6 lg:grid-cols-3">
+   231→          <Skeleton className="h-48 lg:col-span-2" />
+   232→          <Skeleton className="h-48" />
+   233→        </div>
+   234→        <Skeleton className="h-96 w-full" />
+   235→      </div>
+   236→    )
+   237→  }
+   238→
+   239→  if (notFound || !product) {
+   240→    return (
+   241→      <div className="space-y-6">
+   242→        <Button variant="ghost" size="sm" onClick={() => setView('marketplace')}>
+   243→          <ArrowLeft className="h-4 w-4" /> Back to Marketplace
+   244→        </Button>
+   245→        <Card>
+   246→          <CardContent className="p-0">
+   247→            <EmptyState
+   248→              icon={Package}
+   249→              title="Product not found"
+   250→              description="The product you are trying to order could not be loaded."
+   251→              action={
+   252→                <Button onClick={() => setView('marketplace')}>
+   253→                  Go to Marketplace
+   254→                </Button>
+   255→              }
+   256→            />
+   257→          </CardContent>
+   258→        </Card>
+   259→      </div>
+   260→    )
+   261→  }
+   262→
+   263→  const images = parseImages(product.images)
+   264→
+   265→  return (
+   266→    <div className="space-y-6">
+   267→      <Button
+   268→        variant="ghost"
+   269→        size="sm"
+   270→        onClick={() =>
+   271→          setView('product-details', { productId: product.id })
+   272→        }
+   273→        className="-ml-2"
+   274→      >
+   275→        <ArrowLeft className="h-4 w-4" /> Back to Product
+   276→      </Button>
+   277→
+   278→      <PageHeader
+   279→        title="Create Product Order"
+   280→        description="Submit a new order for this product"
+   281→        icon={ShoppingBag}
+   282→      />
+   283→
+   284→      <div className="grid gap-6 lg:grid-cols-3">
+   285→        <div className="lg:col-span-2 space-y-6">
+   286→          {/* Section 1: Product Summary */}
+   287→          <Card>
+   288→            <CardHeader>
+   289→              <CardTitle className="flex items-center gap-2 text-base">
+   290→                <Package className="h-4 w-4 text-brand-gold" />
+   291→                Product Summary
+   292→              </CardTitle>
+   293→              <CardDescription>
+   294→                The product you are creating an order for.
+   295→              </CardDescription>
+   296→            </CardHeader>
+   297→            <CardContent>
+   298→              <div className="flex flex-col sm:flex-row gap-4">
+   299→                <div className="h-24 w-24 shrink-0 rounded-lg overflow-hidden bg-muted border border-border flex items-center justify-center">
+   300→                  {images[0] ? (
+   301→                    <img
+   302→                      src={images[0]}
+   303→                      alt={product.name}
+   304→                      className="h-full w-full object-cover"
+   305→                    />
+   306→                  ) : (
+   307→                    <ImageIcon className="h-6 w-6 text-muted-foreground" />
+   308→                  )}
+   309→                </div>
+   310→                <div className="flex-1 min-w-0">
+   311→                  <div className="flex flex-wrap items-center gap-2 mb-1">
+   312→                    <h3 className="font-semibold">{product.name}</h3>
+   313→                    {product.category && (
+   314→                      <Badge
+   315→                        variant="outline"
+   316→                        className="border-brand-gold/30 text-brand-gold bg-brand-gold/5"
+   317→                      >
+   318→                        {product.category.name}
+   319→                      </Badge>
+   320→                    )}
+   321→                  </div>
+   322→                  <p className="text-sm text-muted-foreground line-clamp-2">
+   323→                    {product.description || 'No description available.'}
+   324→                  </p>
+   325→                  <div className="flex flex-wrap gap-4 mt-2 text-sm">
+   326→                    <div>
+   327→                      <span className="text-muted-foreground">Base price: </span>
+   328→                      <span className="font-medium">
+   329→                        {formatEGP(product.basePrice)}
+   330→                      </span>
+   331→                    </div>
+   332→                    {product.discount > 0 && (
+   333→                      <div>
+   334→                        <span className="text-muted-foreground">
+   335→                          Discount:{' '}
+   336→                        </span>
+   337→                        <span className="font-medium text-brand-red">
+   338→                          -{formatEGP(product.discount)}
+   339→                        </span>
+   340→                      </div>
+   341→                    )}
+   342→                    <div>
+   343→                      <span className="text-muted-foreground">
+   344→                        Your cost:{' '}
+   345→                      </span>
+   346→                      <span className="font-bold text-brand-gold">
+   347→                        {formatEGP(product.finalPrice)}
+   348→                      </span>
+   349→                    </div>
+   350→                  </div>
+   351→                </div>
+   352→              </div>
+   353→            </CardContent>
+   354→          </Card>
+   355→
+   356→          {/* Section 2: Pricing */}
+   357→          <Card>
+   358→            <CardHeader>
+   359→              <CardTitle className="flex items-center gap-2 text-base">
+   360→                <Wallet className="h-4 w-4 text-brand-gold" />
+   361→                Pricing & Payment
+   362→              </CardTitle>
+   363→              <CardDescription>
+   364→                Set your selling price and payment method.
+   365→              </CardDescription>
+   366→            </CardHeader>
+   367→            <CardContent className="space-y-4">
+   368→              <div className="grid gap-4 sm:grid-cols-2">
+   369→                <div className="grid gap-2">
+   370→                  <Label htmlFor="selling-price">
+   371→                    Selling Price (EGP) <span className="text-destructive">*</span>
+   372→                  </Label>
+   373→                  <Input
+   374→                    id="selling-price"
+   375→                    type="number"
+   376→                    min={0}
+   377→                    step="0.01"
+   378→                    value={sellingPrice}
+   379→                    onChange={(e) => setSellingPrice(e.target.value)}
+   380→                    aria-invalid={sellingPriceError}
+   381→                    placeholder="e.g. 2500"
+   382→                  />
+   383→                  <p
+   384→                    className={
+   385→                      'text-xs ' +
+   386→                      (sellingPriceError
+   387→                        ? 'text-destructive'
+   388→                        : 'text-muted-foreground')
+   389→                    }
+   390→                  >
+   391→                    {sellingPriceError
+   392→                      ? `Must be at least ${formatEGP(basePrice)} (base price).`
+   393→                      : `Minimum is ${formatEGP(basePrice)}.`}
+   394→                  </p>
+   395→                </div>
+   396→                <div className="grid gap-2">
+   397→                  <Label htmlFor="shipping-fee">
+   398→                    Shipping Fee (EGP) <span className="text-destructive">*</span>
+   399→                  </Label>
+   400→                  <Input
+   401→                    id="shipping-fee"
+   402→                    type="number"
+   403→                    min={0}
+   404→                    step="0.01"
+   405→                    value={shippingFee}
+   406→                    onChange={(e) => setShippingFee(e.target.value)}
+   407→                    placeholder="60"
+   408→                  />
+   409→                  <p className="text-xs text-muted-foreground">
+   410→                    Charged to the customer.
+   411→                  </p>
+   412→                </div>
+   413→              </div>
+   414→
+   415→              {/* Profit highlight */}
+   416→              <div
+   417→                className={
+   418→                  'rounded-lg p-4 border ' +
+   419→                  (profit > 0
+   420→                    ? 'bg-emerald-50 border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-900'
+   421→                    : 'bg-muted border-border')
+   422→                }
+   423→              >
+   424→                <div className="flex items-center gap-2 mb-1">
+   425→                  <TrendingUp
+   426→                    className={
+   427→                      'h-4 w-4 ' +
+   428→                      (profit > 0
+   429→                        ? 'text-emerald-600'
+   430→                        : 'text-muted-foreground')
+   431→                    }
+   432→                  />
+   433→                  <span className="text-xs uppercase tracking-wide text-muted-foreground">
+   434→                    Your profit
+   435→                  </span>
+   436→                </div>
+   437→                <p
+   438→                  className={
+   439→                    'text-2xl font-bold ' +
+   440→                    (profit > 0
+   441→                      ? 'text-emerald-700 dark:text-emerald-400'
+   442→                      : 'text-muted-foreground')
+   443→                  }
+   444→                >
+   445→                  {profit > 0 ? formatEGP(profit) : '—'}
+   446→                </p>
+   447→                <p className="text-xs text-muted-foreground mt-1">
+   448→                  Profit = Selling Price − Your Cost ({formatEGP(basePrice)})
+   449→                </p>
+   450→              </div>
+   451→
+   452→              <Separator />
+   453→
+   454→              {/* Payment Method */}
+   455→              <div className="grid gap-2">
+   456→                <Label>Payment Method</Label>
+   457→                <RadioGroup
+   458→                  value={paymentMethod}
+   459→                  onValueChange={(v) =>
+   460→                    setPaymentMethod(v as 'COD' | 'DEPOSIT')
+   461→                  }
+   462→                  className="grid gap-3 sm:grid-cols-2"
+   463→                >
+   464→                  <Label
+   465→                    htmlFor="pay-cod"
+   466→                    className={
+   467→                      'flex items-start gap-3 rounded-lg border p-3 cursor-pointer transition-colors ' +
+   468→                      (paymentMethod === 'COD'
+   469→                        ? 'border-brand-gold bg-brand-gold/5'
+   470→                        : 'border-border hover:bg-accent/50')
+   471→                    }
+   472→                  >
+   473→                    <RadioGroupItem
+   474→                      id="pay-cod"
+   475→                      value="COD"
+   476→                      className="mt-0.5"
+   477→                    />
+   478→                    <div>
+   479→                      <div className="flex items-center gap-2">
+   480→                        <Banknote className="h-4 w-4 text-brand-gold" />
+   481→                        <span className="font-medium text-sm">
+   482→                          Cash on Delivery
+   483→                        </span>
+   484→                      </div>
+   485→                      <p className="text-xs text-muted-foreground mt-0.5">
+   486→                        Customer pays the full amount in cash upon delivery.
+   487→                      </p>
+   488→                    </div>
+   489→                  </Label>
+   490→                  <Label
+   491→                    htmlFor="pay-deposit"
+   492→                    className={
+   493→                      'flex items-start gap-3 rounded-lg border p-3 cursor-pointer transition-colors ' +
+   494→                      (paymentMethod === 'DEPOSIT'
+   495→                        ? 'border-brand-gold bg-brand-gold/5'
+   496→                        : 'border-border hover:bg-accent/50')
+   497→                    }
+   498→                  >
+   499→                    <RadioGroupItem
+   500→                      id="pay-deposit"
+   501→                      value="DEPOSIT"
+   502→                      className="mt-0.5"
+   503→                    />
+   504→                    <div>
+   505→                      <div className="flex items-center gap-2">
+   506→                        <PiggyBank className="h-4 w-4 text-brand-gold" />
+   507→                        <span className="font-medium text-sm">
+   508→                          Deposit
+   509→                        </span>
+   510→                      </div>
+   511→                      <p className="text-xs text-muted-foreground mt-0.5">
+   512→                        Customer pays a deposit upfront; the rest on delivery.
+   513→                      </p>
+   514→                    </div>
+   515→                  </Label>
+   516→                </RadioGroup>
+   517→              </div>
+   518→
+   519→              {paymentMethod === 'DEPOSIT' && (
+   520→                <div className="grid gap-2 sm:max-w-sm">
+   521→                  <Label htmlFor="deposit-amount">
+   522→                    Deposit Amount (EGP) <span className="text-destructive">*</span>
+   523→                  </Label>
+   524→                  <Input
+   525→                    id="deposit-amount"
+   526→                    type="number"
+   527→                    min={0}
+   528→                    step="0.01"
+   529→                    value={depositAmount}
+   530→                    onChange={(e) => setDepositAmount(e.target.value)}
+   531→                    placeholder="0"
+   532→                  />
+   533→                  <p className="text-xs text-muted-foreground">
+   534→                    Customer pays{' '}
+   535→                    <span className="font-medium text-foreground">
+   536→                      {formatEGP(da)}
+   537→                    </span>{' '}
+   538→                    now and{' '}
+   539→                    <span className="font-medium text-foreground">
+   540→                      {formatEGP(Math.max(remaining, 0))}
+   541→                    </span>{' '}
+   542→                    on delivery.
+   543→                  </p>
+   544→                  {da > customerTotal && (
+   545→                    <p className="text-xs text-destructive flex items-center gap-1">
+   546→                      <AlertCircle className="h-3 w-3" />
+   547→                      Deposit cannot exceed the customer total (
+   548→                      {formatEGP(customerTotal)}).
+   549→                    </p>
+   550→                  )}
+   551→                </div>
+   552→              )}
+   553→            </CardContent>
+   554→          </Card>
+   555→
+   556→          {/* Section 3: Customer Data */}
+   557→          <Card>
+   558→            <CardHeader>
+   559→              <CardTitle className="flex items-center gap-2 text-base">
+   560→                <User className="h-4 w-4 text-brand-gold" />
+   561→                Customer Data
+   562→              </CardTitle>
+   563→              <CardDescription>
+   564→                Delivery information for this order.
+   565→              </CardDescription>
+   566→            </CardHeader>
+   567→            <CardContent className="space-y-4">
+   568→              <div className="grid gap-4 sm:grid-cols-2">
+   569→                <div className="grid gap-2">
+   570→                  <Label htmlFor="cust-name">
+   571→                    Customer Name <span className="text-destructive">*</span>
+   572→                  </Label>
+   573→                  <Input
+   574→                    id="cust-name"
+   575→                    value={customer.name}
+   576→                    onChange={(e) =>
+   577→                      setCustomer({ ...customer, name: e.target.value })
+   578→                    }
+   579→                    aria-invalid={!!customerErrors.name}
+   580→                    placeholder="Khaled Mostafa"
+   581→                  />
+   582→                  {customerErrors.name && (
+   583→                    <p className="text-xs text-destructive">
+   584→                      {customerErrors.name}
+   585→                    </p>
+   586→                  )}
+   587→                </div>
+   588→                <div className="grid gap-2">
+   589→                  <Label htmlFor="cust-phone">
+   590→                    Phone <span className="text-destructive">*</span>
+   591→                  </Label>
+   592→                  <Input
+   593→                    id="cust-phone"
+   594→                    value={customer.phone}
+   595→                    onChange={(e) =>
+   596→                      setCustomer({ ...customer, phone: e.target.value })
+   597→                    }
+   598→                    aria-invalid={!!customerErrors.phone}
+   599→                    placeholder="+201000111222"
+   600→                  />
+   601→                  {customerErrors.phone && (
+   602→                    <p className="text-xs text-destructive">
+   603→                      {customerErrors.phone}
+   604→                    </p>
+   605→                  )}
+   606→                </div>
+   607→              </div>
+   608→
+   609→              <div className="grid gap-4 sm:grid-cols-2">
+   610→                <div className="grid gap-2">
+   611→                  <Label htmlFor="cust-phone2">Secondary Phone (optional)</Label>
+   612→                  <Input
+   613→                    id="cust-phone2"
+   614→                    value={customer.secondaryPhone}
+   615→                    onChange={(e) =>
+   616→                      setCustomer({ ...customer, secondaryPhone: e.target.value })
+   617→                    }
+   618→                    placeholder="+201000111333"
+   619→                  />
+   620→                </div>
+   621→                <div className="grid gap-2">
+   622→                  <Label htmlFor="cust-gov">
+   623→                    Governorate <span className="text-destructive">*</span>
+   624→                  </Label>
+   625→                  <Select
+   626→                    value={customer.governorate}
+   627→                    onValueChange={(v) =>
+   628→                      setCustomer({ ...customer, governorate: v })
+   629→                    }
+   630→                  >
+   631→                    <SelectTrigger
+   632→                      id="cust-gov"
+   633→                      className="w-full"
+   634→                      aria-invalid={!!customerErrors.governorate}
+   635→                    >
+   636→                      <SelectValue placeholder="Select governorate" />
+   637→                    </SelectTrigger>
+   638→                    <SelectContent>
+   639→                      {GOVERNORATES.map((g) => (
+   640→                        <SelectItem key={g} value={g}>
+   641→                          {g}
+   642→                        </SelectItem>
+   643→                      ))}
+   644→                    </SelectContent>
+   645→                  </Select>
+   646→                  {customerErrors.governorate && (
+   647→                    <p className="text-xs text-destructive">
+   648→                      {customerErrors.governorate}
+   649→                    </p>
+   650→                  )}
+   651→                </div>
+   652→              </div>
+   653→
+   654→              <div className="grid gap-4 sm:grid-cols-2">
+   655→                <div className="grid gap-2">
+   656→                  <Label htmlFor="cust-city">
+   657→                    City <span className="text-destructive">*</span>
+   658→                  </Label>
+   659→                  <Input
+   660→                    id="cust-city"
+   661→                    value={customer.city}
+   662→                    onChange={(e) =>
+   663→                      setCustomer({ ...customer, city: e.target.value })
+   664→                    }
+   665→                    aria-invalid={!!customerErrors.city}
+   666→                    placeholder="Nasr City"
+   667→                  />
+   668→                  {customerErrors.city && (
+   669→                    <p className="text-xs text-destructive">
+   670→                      {customerErrors.city}
+   671→                    </p>
+   672→                  )}
+   673→                </div>
+   674→                <div className="grid gap-2">
+   675→                  <Label htmlFor="cust-address">
+   676→                    Address <span className="text-destructive">*</span>
+   677→                  </Label>
+   678→                  <Input
+   679→                    id="cust-address"
+   680→                    value={customer.address}
+   681→                    onChange={(e) =>
+   682→                      setCustomer({ ...customer, address: e.target.value })
+   683→                    }
+   684→                    aria-invalid={!!customerErrors.address}
+   685→                    placeholder="Street, building, floor, apartment"
+   686→                  />
+   687→                  {customerErrors.address && (
+   688→                    <p className="text-xs text-destructive">
+   689→                      {customerErrors.address}
+   690→                    </p>
+   691→                  )}
+   692→                </div>
+   693→              </div>
+   694→
+   695→              <div className="grid gap-2">
+   696→                <Label htmlFor="cust-notes">Notes (optional)</Label>
+   697→                <Textarea
+   698→                  id="cust-notes"
+   699→                  rows={3}
+   700→                  value={customer.notes}
+   701→                  onChange={(e) =>
+   702→                    setCustomer({ ...customer, notes: e.target.value })
+   703→                  }
+   704→                  placeholder="Any special instructions for delivery, landmark, etc."
+   705→                />
+   706→              </div>
+   707→            </CardContent>
+   708→          </Card>
+   709→        </div>
+   710→
+   711→        {/* Right column: Order Summary */}
+   712→        <div className="lg:col-span-1">
+   713→          <Card className="lg:sticky lg:top-6">
+   714→            <CardHeader>
+   715→              <CardTitle className="flex items-center gap-2 text-base">
+   716→                <Receipt className="h-4 w-4 text-brand-gold" />
+   717→                Order Summary
+   718→              </CardTitle>
+   719→              <CardDescription>
+   720→                Review before submitting the order.
+   721→              </CardDescription>
+   722→            </CardHeader>
+   723→            <CardContent className="space-y-3">
+   724→              <div className="flex items-center justify-between text-sm">
+   725→                <span className="text-muted-foreground">Order Type</span>
+   726→                <Badge
+   727→                  variant="outline"
+   728→                  className="border-brand-gold/30 text-brand-gold"
+   729→                >
+   730→                  Product
+   731→                </Badge>
+   732→              </div>
+   733→              <Separator />
+   734→              <div className="flex items-center justify-between text-sm">
+   735→                <span className="text-muted-foreground">Selling Price</span>
+   736→                <span className="font-medium">{formatEGP(sp)}</span>
+   737→              </div>
+   738→              <div className="flex items-center justify-between text-sm">
+   739→                <span className="text-muted-foreground">Your Cost</span>
+   740→                <span className="font-medium">{formatEGP(basePrice)}</span>
+   741→              </div>
+   742→              <div className="flex items-center justify-between text-sm">
+   743→                <span className="text-muted-foreground flex items-center gap-1">
+   744→                  <Truck className="h-3.5 w-3.5" />
+   745→                  Shipping Fee
+   746→                </span>
+   747→                <span className="font-medium">{formatEGP(sf)}</span>
+   748→              </div>
+   749→              <Separator />
+   750→              <div className="flex items-center justify-between text-sm">
+   751→                <span className="font-medium">Customer Total</span>
+   752→                <span className="font-semibold">{formatEGP(customerTotal)}</span>
+   753→              </div>
+   754→              <div className="rounded-lg p-3 border bg-emerald-50 border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-900">
+   755→                <div className="flex items-center gap-2 mb-0.5">
+   756→                  <TrendingUp className="h-4 w-4 text-emerald-600" />
+   757→                  <span className="text-xs uppercase tracking-wide text-muted-foreground">
+   758→                    Your profit
+   759→                  </span>
+   760→                </div>
+   761→                <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400">
+   762→                  {profit > 0 ? formatEGP(profit) : formatEGP(0)}
+   763→                </p>
+   764→              </div>
+   765→              {paymentMethod === 'DEPOSIT' && (
+   766→                <>
+   767→                  <Separator />
+   768→                  <div className="flex items-center justify-between text-sm">
+   769→                    <span className="text-muted-foreground">Deposit</span>
+   770→                    <span className="font-medium">{formatEGP(da)}</span>
+   771→                  </div>
+   772→                  <div className="flex items-center justify-between text-sm">
+   773→                    <span className="text-muted-foreground">Remaining</span>
+   774→                    <span className="font-medium">
+   775→                      {formatEGP(Math.max(remaining, 0))}
+   776→                    </span>
+   777→                  </div>
+   778→                </>
+   779→              )}
+   780→              <Separator />
+   781→              <div className="flex items-center justify-between text-sm">
+   782→                <span className="text-muted-foreground">Payment</span>
+   783→                <span className="font-medium">
+   784→                  {paymentMethod === 'COD'
+   785→                    ? 'Cash on Delivery'
+   786→                    : 'Deposit'}
+   787→                </span>
+   788→              </div>
+   789→              <div className="flex items-start gap-2 text-xs text-muted-foreground p-3 rounded-md bg-muted">
+   790→                <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 shrink-0 text-brand-gold" />
+   791→                <span>
+   792→                  Order will be created with status{' '}
+   793→                  <span className="font-medium text-foreground">Pending</span>{' '}
+   794→                  and reviewed by admin before shipping.
+   795→                </span>
+   796→              </div>
+   797→              <Button
+   798→                onClick={handleSubmit}
+   799→                disabled={!canSubmit}
+   800→                className="w-full bg-brand-brown text-brand-cream hover:bg-brand-brown/90"
+   801→              >
+   802→                {submitting && (
+   803→                  <Loader2 className="h-4 w-4 animate-spin" />
+   804→                )}
+   805→                Submit Order
+   806→              </Button>
+   807→              <Button
+   808→                variant="outline"
+   809→                className="w-full"
+   810→                onClick={() =>
+   811→                  setView('product-details', { productId: product.id })
+   812→                }
+   813→                disabled={submitting}
+   814→              >
+   815→                Cancel
+   816→              </Button>
+   817→            </CardContent>
+   818→          </Card>
+   819→        </div>
+   820→      </div>
+   821→    </div>
+   822→  )
+   823→}
+   824→
