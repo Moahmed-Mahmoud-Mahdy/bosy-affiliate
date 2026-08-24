@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { toast } from 'sonner'
+import { useT } from '@/hooks/use-t'
 import { formatDateTime } from '@/lib/status-config'
 import {
   Bell,
@@ -48,66 +49,71 @@ interface NotificationsResponse {
 
 const TYPE_CONFIG: Record<
   string,
-  { icon: typeof Bell; color: string; bg: string; label: string }
+  { icon: typeof Bell; color: string; bg: string; labelKey: string }
 > = {
   ORDER_STATUS: {
     icon: Bell,
     color: 'text-primary',
     bg: 'bg-primary/10',
-    label: 'Order',
+    labelKey: 'notification.type.ORDER_STATUS',
   },
   EARNING: {
     icon: DollarSign,
     color: 'text-emerald-700',
     bg: 'bg-emerald-100',
-    label: 'Earning',
+    labelKey: 'notification.type.EARNING',
   },
   REGISTRATION: {
     icon: UserPlus,
     color: 'text-blue-700',
     bg: 'bg-blue-100',
-    label: 'Account',
+    labelKey: 'notification.type.REGISTRATION',
   },
   SYSTEM: {
     icon: Settings,
     color: 'text-muted-foreground',
     bg: 'bg-muted',
-    label: 'System',
+    labelKey: 'notification.type.SYSTEM',
   },
 }
 
-const TYPE_FILTER_OPTIONS = [
-  { value: 'all', label: 'All Types' },
-  { value: 'ORDER_STATUS', label: 'Order Updates' },
-  { value: 'EARNING', label: 'Earnings' },
-  { value: 'REGISTRATION', label: 'Account' },
-  { value: 'SYSTEM', label: 'System' },
-]
+const TYPE_FILTER_VALUES = [
+  'all',
+  'ORDER_STATUS',
+  'EARNING',
+  'REGISTRATION',
+  'SYSTEM',
+] as const
 
 // ===== Relative time =====
-function relativeTime(dateStr: string): string {
-  const date = new Date(dateStr)
-  const diff = Date.now() - date.getTime()
-  const seconds = Math.floor(diff / 1000)
-  if (seconds < 60) return 'just now'
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes}m ago`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h ago`
-  const days = Math.floor(hours / 24)
-  if (days < 7) return `${days}d ago`
-  const weeks = Math.floor(days / 7)
-  if (weeks < 4) return `${weeks}w ago`
-  const months = Math.floor(days / 30)
-  if (months < 12) return `${months}mo ago`
-  return `${Math.floor(days / 365)}y ago`
+function useRelativeTime() {
+  const { t } = useT()
+  return (dateStr: string): string => {
+    const date = new Date(dateStr)
+    const diff = Date.now() - date.getTime()
+    const seconds = Math.floor(diff / 1000)
+    if (seconds < 60) return t('common.justNow')
+    const minutes = Math.floor(seconds / 60)
+    if (minutes < 60) return t('common.mAgo', { n: minutes })
+    const hours = Math.floor(minutes / 60)
+    if (hours < 24) return t('common.hAgo', { n: hours })
+    const days = Math.floor(hours / 24)
+    if (days < 7) return t('common.dAgo', { n: days })
+    const weeks = Math.floor(days / 7)
+    if (weeks < 4) return t('common.wAgo', { n: weeks })
+    const months = Math.floor(days / 30)
+    if (months < 12) return t('common.moAgo', { n: months })
+    return t('common.yAgo', { n: Math.floor(days / 365) })
+  }
 }
 
 export function MarketerNotifications() {
+  const { t, locale } = useT()
+  const relativeTime = useRelativeTime()
   const [loading, setLoading] = useState(true)
   const [notifications, setNotifications] = useState<NotificationItem[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
-  const [typeFilter, setTypeFilter] = useState('all')
+  const [typeFilter, setTypeFilter] = useState<string>('all')
   const [markingAll, setMarkingAll] = useState(false)
   const [markingId, setMarkingId] = useState<string | null>(null)
   const [showOnlyUnread, setShowOnlyUnread] = useState(false)
@@ -116,17 +122,17 @@ export function MarketerNotifications() {
     setLoading(true)
     try {
       const res = await fetch('/api/notifications')
-      if (!res.ok) throw new Error('Failed to load notifications')
+      if (!res.ok) throw new Error(t('marketerNotifications.title'))
       const data: NotificationsResponse = await res.json()
       setNotifications(data.notifications ?? [])
       setUnreadCount(data.unreadCount ?? 0)
     } catch {
-      toast.error('Failed to load notifications')
+      toast.error(t('marketerNotifications.title'))
       setNotifications([])
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     fetchNotifications()
@@ -136,17 +142,17 @@ export function MarketerNotifications() {
     setMarkingId(id)
     try {
       const res = await fetch(`/api/notifications/${id}/read`, { method: 'PATCH' })
-      if (!res.ok) throw new Error('Failed to mark as read')
+      if (!res.ok) throw new Error(t('common.error'))
       setNotifications((prev) =>
         prev.map((n) => (n.id === id ? { ...n, read: true } : n))
       )
       setUnreadCount((prev) => Math.max(0, prev - 1))
     } catch {
-      toast.error('Could not mark as read')
+      toast.error(t('common.error'))
     } finally {
       setMarkingId(null)
     }
-  }, [])
+  }, [t])
 
   const markAllAsRead = async () => {
     const unread = notifications.filter((n) => !n.read)
@@ -160,9 +166,9 @@ export function MarketerNotifications() {
       )
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
       setUnreadCount(0)
-      toast.success(`Marked ${unread.length} notification${unread.length === 1 ? '' : 's'} as read`)
+      toast.success(t('marketerNotifications.markedNAsRead', { count: unread.length }))
     } catch {
-      toast.error('Could not mark all as read')
+      toast.error(t('common.error'))
     } finally {
       setMarkingAll(false)
     }
@@ -180,8 +186,8 @@ export function MarketerNotifications() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Notifications"
-        description="Updates on your orders, earnings, and account status."
+        title={t('marketerNotifications.title')}
+        description={t('marketerNotifications.subtitle')}
         icon={Bell}
         action={
           unreadCount > 0 ? (
@@ -192,11 +198,11 @@ export function MarketerNotifications() {
               className="border-primary/40 text-primary hover:bg-primary/5"
             >
               {markingAll ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="me-2 h-4 w-4 animate-spin" />
               ) : (
-                <CheckCheck className="mr-2 h-4 w-4" />
+                <CheckCheck className="me-2 h-4 w-4" />
               )}
-              Mark all as read
+              {t('common.markAllAsRead')}
             </Button>
           ) : undefined
         }
@@ -213,23 +219,23 @@ export function MarketerNotifications() {
         ) : (
           <>
             <KpiCard
-              title="Unread"
+              title={t('marketerNotifications.unread')}
               value={unreadCount}
               icon={Bell}
               variant="gold"
-              subtitle={unreadCount === 0 ? 'All caught up!' : 'Needs your attention'}
+              subtitle={unreadCount === 0 ? t('marketerNotifications.allCaughtUp') : t('marketerNotifications.needsAttention')}
             />
             <KpiCard
-              title="Total Notifications"
+              title={t('marketerNotifications.totalNotifications')}
               value={notifications.length}
               icon={Mail}
-              subtitle="Recent updates"
+              subtitle={t('marketerNotifications.recentUpdates')}
             />
             <KpiCard
-              title="Read"
+              title={t('marketerNotifications.read')}
               value={notifications.length - unreadCount}
               icon={CheckCheck}
-              subtitle="Already reviewed"
+              subtitle={t('marketerNotifications.alreadyReviewed')}
             />
           </>
         )}
@@ -241,16 +247,24 @@ export function MarketerNotifications() {
           <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-end">
             <div className="w-full sm:w-56">
               <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                Filter by type
+                {t('marketerNotifications.filterByType')}
               </label>
               <Select value={typeFilter} onValueChange={setTypeFilter}>
                 <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {TYPE_FILTER_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
+                  {TYPE_FILTER_VALUES.map((v) => (
+                    <SelectItem key={v} value={v}>
+                      {v === 'all'
+                        ? t('marketerNotifications.allTypes')
+                        : v === 'ORDER_STATUS'
+                        ? t('marketerNotifications.orderUpdates')
+                        : v === 'EARNING'
+                        ? t('marketerNotifications.earnings')
+                        : v === 'REGISTRATION'
+                        ? t('marketerNotifications.account')
+                        : t('marketerNotifications.system')}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -265,8 +279,8 @@ export function MarketerNotifications() {
                   : ''
               }
             >
-              <BellOff className="mr-2 h-4 w-4" />
-              {showOnlyUnread ? 'Showing unread only' : 'Show unread only'}
+              <BellOff className="me-2 h-4 w-4" />
+              {showOnlyUnread ? t('marketerNotifications.showingUnreadOnly') : t('marketerNotifications.showUnreadOnly')}
             </Button>
           </div>
         </CardContent>
@@ -284,11 +298,11 @@ export function MarketerNotifications() {
           <CardContent className="p-0">
             <EmptyState
               icon={Bell}
-              title={notifications.length === 0 ? 'No notifications yet' : 'No matching notifications'}
+              title={notifications.length === 0 ? t('marketerNotifications.noNotificationsYet') : t('marketerNotifications.noMatching')}
               description={
                 notifications.length === 0
-                  ? 'When you receive order updates, earnings, or account news, you will see them here.'
-                  : 'Try adjusting your filter or showing all notifications.'
+                  ? t('marketerNotifications.noNotificationsDesc')
+                  : t('marketerNotifications.tryAdjustingFilter')
               }
               action={
                 (typeFilter !== 'all' || showOnlyUnread) && notifications.length > 0 ? (
@@ -299,7 +313,7 @@ export function MarketerNotifications() {
                       setShowOnlyUnread(false)
                     }}
                   >
-                    Clear filters
+                    {t('common.clearFilters')}
                   </Button>
                 ) : undefined
               }
@@ -334,23 +348,23 @@ export function MarketerNotifications() {
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-sm font-semibold">{n.title}</h3>
                       <Badge variant="outline" className="text-[10px] uppercase tracking-wide">
-                        {config.label}
+                        {t(config.labelKey)}
                       </Badge>
                       {!n.read && (
-                        <span className="inline-block h-2 w-2 rounded-full bg-primary" aria-label="Unread" />
+                        <span className="inline-block h-2 w-2 rounded-full bg-primary" aria-label={t('common.unread')} />
                       )}
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">{n.message}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                      <span title={formatDateTime(n.createdAt)}>
+                      <span title={formatDateTime(n.createdAt, locale)}>
                         {relativeTime(n.createdAt)}
                       </span>
                       <span className="text-muted-foreground/60">·</span>
-                      <span>{formatDateTime(n.createdAt)}</span>
+                      <span>{formatDateTime(n.createdAt, locale)}</span>
                       {n.relatedEntityType && (
                         <>
                           <span className="text-muted-foreground/60">·</span>
-                          <span className="font-mono text-[11px]">
+                          <span className="font-mono text-[11px]" dir="ltr">
                             {n.relatedEntityType}
                             {n.relatedEntityId ? ` #${n.relatedEntityId.slice(-6).toUpperCase()}` : ''}
                           </span>
@@ -374,12 +388,12 @@ export function MarketerNotifications() {
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
                           <>
-                            <CheckCheck className="mr-1.5 h-4 w-4" /> Mark read
+                            <CheckCheck className="me-1.5 h-4 w-4" /> {t('marketerNotifications.markRead')}
                           </>
                         )}
                       </Button>
                     ) : (
-                      <span className="text-xs text-muted-foreground/60">Read</span>
+                      <span className="text-xs text-muted-foreground/60">{t('marketerNotifications.readLabel')}</span>
                     )}
                   </div>
                 </CardContent>
@@ -388,8 +402,7 @@ export function MarketerNotifications() {
           })}
           <Separator className="my-2" />
           <p className="text-center text-xs text-muted-foreground">
-            Showing {filtered.length} of {notifications.length} notification
-            {notifications.length === 1 ? '' : 's'}
+            {t('marketerNotifications.showingOf', { filtered: filtered.length, total: notifications.length })}
           </p>
         </div>
       )}

@@ -31,6 +31,7 @@ import {
 } from 'recharts'
 import { toast } from 'sonner'
 import { formatEGP, formatNumber, formatDateTime } from '@/lib/status-config'
+import { useT } from '@/hooks/use-t'
 import {
   Wallet, DollarSign, Clock, CheckCircle2, ArrowDownToLine,
   TrendingUp, Users, Activity, Search, Filter, Trophy,
@@ -62,20 +63,6 @@ interface WalletTxn {
     orderNumber: string
     type: string
   } | null
-}
-
-const TXN_TYPE_LABEL: Record<string, string> = {
-  EARNING: 'Earning',
-  WITHDRAWAL: 'Withdrawal',
-  ADJUSTMENT: 'Adjustment',
-  REVERSAL: 'Reversal',
-}
-
-const TXN_STATUS_LABEL: Record<string, string> = {
-  PENDING: 'Pending',
-  AVAILABLE: 'Available',
-  COMPLETED: 'Completed',
-  CANCELLED: 'Cancelled',
 }
 
 function statusBadgeClass(status: string): string {
@@ -111,6 +98,7 @@ function typeBadgeClass(type: string): string {
 const CHART_PRIMARY = '#b89b5e'
 
 export function AdminEarnings() {
+  const { t, locale } = useT()
   const [wallet, setWallet] = useState<WalletSummary | null>(null)
   const [transactions, setTransactions] = useState<WalletTxn[]>([])
   const [loading, setLoading] = useState(true)
@@ -128,19 +116,19 @@ export function AdminEarnings() {
         fetch('/api/wallet'),
         fetch('/api/wallet/transactions'),
       ])
-      if (!wRes.ok) throw new Error('Failed to load wallet summary')
-      if (!tRes.ok) throw new Error('Failed to load transactions')
+      if (!wRes.ok) throw new Error(t('admin.earnings.loadFailed'))
+      if (!tRes.ok) throw new Error(t('admin.earnings.loadFailed'))
       const wJson = await wRes.json()
       const tJson = await tRes.json()
       setWallet(wJson.wallet)
       setTransactions(tJson.transactions || [])
     } catch (e: any) {
-      setError(e.message || 'Failed to load earnings data')
-      toast.error(e.message || 'Failed to load earnings data')
+      setError(e.message || t('admin.earnings.loadFailed'))
+      toast.error(e.message || t('admin.earnings.loadFailed'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     load()
@@ -189,10 +177,11 @@ export function AdminEarnings() {
   // Earnings over time (group by date - last 7 days)
   const earningsByDay = useMemo(() => {
     const days: { date: string; earnings: number }[] = []
+    const localeCode = locale === 'ar' ? 'ar-EG' : 'en-GB'
     for (let i = 6; i >= 0; i--) {
       const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000)
       const dayStr = d.toISOString().split('T')[0]
-      const label = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
+      const label = d.toLocaleDateString(localeCode, { day: '2-digit', month: 'short' })
       const earnings = transactions
         .filter((t) => {
           const tDay = new Date(t.createdAt).toISOString().split('T')[0]
@@ -202,12 +191,12 @@ export function AdminEarnings() {
       days.push({ date: label, earnings })
     }
     return days
-  }, [transactions])
+  }, [transactions, locale])
 
   if (loading) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Earnings & Payouts" description="Aggregate marketer earnings and wallet activity" icon={Wallet} />
+        <PageHeader title={t('admin.earnings.title')} description={t('admin.earnings.subtitle')} icon={Wallet} />
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-[120px] rounded-xl" />
@@ -222,11 +211,11 @@ export function AdminEarnings() {
   if (error || !wallet) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Earnings & Payouts" description="Aggregate marketer earnings and wallet activity" icon={Wallet} />
+        <PageHeader title={t('admin.earnings.title')} description={t('admin.earnings.subtitle')} icon={Wallet} />
         <EmptyState
           icon={Activity}
-          title="Unable to load earnings"
-          description={error || 'Please try again later.'}
+          title={t('admin.earnings.unableToLoad')}
+          description={error || t('common.tryAgainLater')}
         />
       </div>
     )
@@ -235,40 +224,40 @@ export function AdminEarnings() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Earnings & Payouts"
-        description="Aggregate marketer earnings and wallet activity"
+        title={t('admin.earnings.title')}
+        description={t('admin.earnings.subtitle')}
         icon={Wallet}
       />
 
       {/* Aggregate wallet KPI cards */}
       <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
-          title="Total Earnings"
-          value={formatEGP(wallet.totalEarnings)}
+          title={t('admin.kpi.totalEarnings')}
+          value={formatEGP(wallet.totalEarnings, locale)}
           icon={DollarSign}
           variant="gold"
-          subtitle="All marketers"
+          subtitle={t('admin.earnings.allMarketers')}
         />
         <KpiCard
-          title="Pending Earnings"
-          value={formatEGP(wallet.pendingEarnings)}
+          title={t('admin.kpi.pendingEarnings')}
+          value={formatEGP(wallet.pendingEarnings, locale)}
           icon={Clock}
           variant="default"
-          subtitle="Awaiting delivery"
+          subtitle={t('admin.earnings.awaitingDelivery')}
         />
         <KpiCard
-          title="Available Balance"
-          value={formatEGP(wallet.availableBalance)}
+          title={t('admin.kpi.availableBalance')}
+          value={formatEGP(wallet.availableBalance, locale)}
           icon={CheckCircle2}
           variant="default"
-          subtitle="Withdrawable"
+          subtitle={t('admin.earnings.withdrawable')}
         />
         <KpiCard
-          title="Withdrawn Amount"
-          value={formatEGP(wallet.withdrawnAmount)}
+          title={t('admin.kpi.withdrawnAmount')}
+          value={formatEGP(wallet.withdrawnAmount, locale)}
           icon={ArrowDownToLine}
           variant="default"
-          subtitle="Total withdrawn"
+          subtitle={t('admin.earnings.totalWithdrawn')}
         />
       </div>
 
@@ -278,9 +267,9 @@ export function AdminEarnings() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-primary" />
-              Earnings (Last 7 Days)
+              {t('admin.earnings.chartEarnings7d')}
             </CardTitle>
-            <CardDescription>Daily earning transactions across all marketers</CardDescription>
+            <CardDescription>{t('admin.earnings.chartEarningsDesc')}</CardDescription>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={260}>
@@ -296,9 +285,9 @@ export function AdminEarnings() {
                     borderRadius: 8,
                     fontSize: 12,
                   }}
-                  formatter={(v: number) => [formatEGP(v), 'Earnings']}
+                  formatter={(v: number) => [formatEGP(v, locale), t('admin.earnings.chartEarnings7d')]}
                 />
-                <Bar dataKey="earnings" name="Earnings" fill={CHART_PRIMARY} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="earnings" name={t('admin.earnings.chartEarnings7d')} fill={CHART_PRIMARY} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -308,16 +297,16 @@ export function AdminEarnings() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Trophy className="h-4 w-4 text-primary" />
-              Top Earners
+              {t('admin.charts.topEarners')}
             </CardTitle>
-            <CardDescription>By total earnings</CardDescription>
+            <CardDescription>{t('admin.earnings.topEarnersDesc')}</CardDescription>
           </CardHeader>
           <CardContent>
             {topEarners.length === 0 ? (
               <EmptyState
                 icon={Users}
-                title="No earnings yet"
-                description="Top earning marketers will appear here."
+                title={t('admin.earnings.noEarningsYet')}
+                description={t('admin.earnings.noEarningsDesc')}
                 className="py-6"
               />
             ) : (
@@ -332,11 +321,11 @@ export function AdminEarnings() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{m.name}</p>
-                      <p className="truncate text-xs text-muted-foreground">{m.email}</p>
+                      <p dir="ltr" className="truncate text-xs text-muted-foreground">{m.email}</p>
                     </div>
-                    <div className="text-right">
-                      <p className="text-sm font-semibold text-primary">{formatEGP(m.totalEarnings)}</p>
-                      <p className="text-[10px] text-muted-foreground">{formatEGP(m.available)} avail.</p>
+                    <div className="text-end">
+                      <p dir="ltr" className="text-sm font-semibold text-primary">{formatEGP(m.totalEarnings, locale)}</p>
+                      <p dir="ltr" className="text-[10px] text-muted-foreground">{formatEGP(m.available, locale)} {t('admin.earnings.availableShort')}</p>
                     </div>
                   </div>
                 ))}
@@ -351,47 +340,47 @@ export function AdminEarnings() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Wallet className="h-4 w-4 text-primary" />
-            All Wallet Transactions
+            {t('admin.earnings.allTransactions')}
           </CardTitle>
           <CardDescription>
-            Showing {formatNumber(filteredTxns.length)} of {formatNumber(transactions.length)} transactions
+            {t('admin.earnings.showing', { count: formatNumber(filteredTxns.length, locale), total: formatNumber(transactions.length, locale) })}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {/* Filters */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Search by marketer, order # or description..."
+                placeholder={t('admin.earnings.searchPlaceholder')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
+                className="ps-9"
               />
             </div>
             <Select value={typeFilter} onValueChange={setTypeFilter}>
               <SelectTrigger className="sm:w-[160px]">
-                <Filter className="mr-2 h-4 w-4 text-muted-foreground" />
-                <SelectValue placeholder="Type" />
+                <Filter className="me-2 h-4 w-4 text-muted-foreground" />
+                <SelectValue placeholder={t('common.type')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All types</SelectItem>
-                <SelectItem value="EARNING">Earning</SelectItem>
-                <SelectItem value="WITHDRAWAL">Withdrawal</SelectItem>
-                <SelectItem value="ADJUSTMENT">Adjustment</SelectItem>
-                <SelectItem value="REVERSAL">Reversal</SelectItem>
+                <SelectItem value="all">{t('admin.earnings.filter.allTypes')}</SelectItem>
+                <SelectItem value="EARNING">{t('wallet.types.earning')}</SelectItem>
+                <SelectItem value="WITHDRAWAL">{t('wallet.types.withdrawal')}</SelectItem>
+                <SelectItem value="ADJUSTMENT">{t('wallet.types.adjustment')}</SelectItem>
+                <SelectItem value="REVERSAL">{t('wallet.types.reversal')}</SelectItem>
               </SelectContent>
             </Select>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
               <SelectTrigger className="sm:w-[160px]">
-                <SelectValue placeholder="Status" />
+                <SelectValue placeholder={t('common.status')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All statuses</SelectItem>
-                <SelectItem value="PENDING">Pending</SelectItem>
-                <SelectItem value="AVAILABLE">Available</SelectItem>
-                <SelectItem value="COMPLETED">Completed</SelectItem>
-                <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                <SelectItem value="all">{t('admin.earnings.filter.allStatuses')}</SelectItem>
+                <SelectItem value="PENDING">{t('status.transaction.PENDING')}</SelectItem>
+                <SelectItem value="AVAILABLE">{t('status.transaction.AVAILABLE')}</SelectItem>
+                <SelectItem value="COMPLETED">{t('status.transaction.COMPLETED')}</SelectItem>
+                <SelectItem value="CANCELLED">{t('status.transaction.CANCELLED')}</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -400,11 +389,11 @@ export function AdminEarnings() {
           {filteredTxns.length === 0 ? (
             <EmptyState
               icon={Wallet}
-              title={transactions.length === 0 ? 'No transactions yet' : 'No matching transactions'}
+              title={transactions.length === 0 ? t('admin.earnings.empty') : t('admin.earnings.emptyMatch')}
               description={
                 transactions.length === 0
-                  ? 'Wallet transactions will appear here once marketers earn or withdraw.'
-                  : 'Try adjusting your filters.'
+                  ? t('admin.earnings.emptyDesc')
+                  : t('admin.earnings.emptyMatchDesc')
               }
               className="py-8"
             />
@@ -414,60 +403,60 @@ export function AdminEarnings() {
                 <Table>
                   <TableHeader className="sticky top-0 z-10 bg-card">
                     <TableRow className="bg-muted/40">
-                      <TableHead>Marketer</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="hidden md:table-cell">Description</TableHead>
-                      <TableHead className="hidden lg:table-cell">Related Order</TableHead>
-                      <TableHead className="text-right">Date</TableHead>
+                      <TableHead>{t('admin.earnings.col.marketer')}</TableHead>
+                      <TableHead>{t('admin.earnings.col.transactionType')}</TableHead>
+                      <TableHead className="text-end">{t('admin.earnings.col.amount')}</TableHead>
+                      <TableHead>{t('admin.earnings.col.status')}</TableHead>
+                      <TableHead className="hidden md:table-cell">{t('admin.earnings.col.description')}</TableHead>
+                      <TableHead className="hidden lg:table-cell">{t('admin.earnings.col.relatedOrder')}</TableHead>
+                      <TableHead className="text-end">{t('admin.earnings.col.date')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredTxns.map((t) => {
-                      const isDebit = t.type === 'WITHDRAWAL' || t.type === 'REVERSAL'
+                    {filteredTxns.map((txn) => {
+                      const isDebit = txn.type === 'WITHDRAWAL' || txn.type === 'REVERSAL'
                       return (
-                        <TableRow key={t.id} className="hover:bg-muted/40">
+                        <TableRow key={txn.id} className="hover:bg-muted/40">
                           <TableCell>
                             <div className="flex flex-col">
                               <span className="text-sm font-medium">
-                                {t.wallet?.marketer?.name || 'Unknown'}
+                                {txn.wallet?.marketer?.name || t('admin.earnings.unknownMarketer')}
                               </span>
-                              <span className="text-xs text-muted-foreground">
-                                {t.wallet?.marketer?.email || ''}
+                              <span dir="ltr" className="text-xs text-muted-foreground">
+                                {txn.wallet?.marketer?.email || ''}
                               </span>
                             </div>
                           </TableCell>
                           <TableCell>
-                            <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${typeBadgeClass(t.type)}`}>
-                              {TXN_TYPE_LABEL[t.type] || t.type}
+                            <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${typeBadgeClass(txn.type)}`}>
+                              {t(`wallet.types.${(txn.type || '').toLowerCase()}`) || txn.type}
                             </span>
                           </TableCell>
-                          <TableCell className="text-right">
-                            <span className={`text-sm font-semibold tabular-nums ${isDebit ? 'text-brand-red' : 'text-emerald-600'}`}>
+                          <TableCell className="text-end">
+                            <span dir="ltr" className={`text-sm font-semibold tabular-nums ${isDebit ? 'text-brand-red' : 'text-emerald-600'}`}>
                               {isDebit ? '−' : '+'}
-                              {formatEGP(t.amount)}
+                              {formatEGP(txn.amount, locale)}
                             </span>
                           </TableCell>
                           <TableCell>
-                            <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusBadgeClass(t.status)}`}>
-                              {TXN_STATUS_LABEL[t.status] || t.status}
+                            <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusBadgeClass(txn.status)}`}>
+                              {t(`status.transaction.${txn.status}`) || txn.status}
                             </span>
                           </TableCell>
                           <TableCell className="hidden md:table-cell max-w-[260px]">
                             <span className="text-sm text-muted-foreground line-clamp-1">
-                              {t.description || '—'}
+                              {txn.description || '—'}
                             </span>
                           </TableCell>
                           <TableCell className="hidden lg:table-cell">
-                            {t.order ? (
+                            {txn.order ? (
                               <div className="flex items-center gap-1.5">
-                                <Badge variant="outline" className="font-mono text-xs">
-                                  {t.order.orderNumber}
+                                <Badge variant="outline" className="font-mono text-xs" dir="ltr">
+                                  {txn.order.orderNumber}
                                 </Badge>
-                                {t.order.type === 'COMMISSION' && (
+                                {txn.order.type === 'COMMISSION' && (
                                   <Badge variant="outline" className="border-primary/30 text-primary bg-primary/10 text-[10px]">
-                                    COMM
+                                    {t('orderType.COMMISSION.short')}
                                   </Badge>
                                 )}
                               </div>
@@ -475,8 +464,8 @@ export function AdminEarnings() {
                               <span className="text-xs text-muted-foreground">—</span>
                             )}
                           </TableCell>
-                          <TableCell className="text-right text-sm text-muted-foreground whitespace-nowrap">
-                            {formatDateTime(t.createdAt)}
+                          <TableCell className="text-end text-sm text-muted-foreground whitespace-nowrap" dir="ltr">
+                            {formatDateTime(txn.createdAt, locale)}
                           </TableCell>
                         </TableRow>
                       )

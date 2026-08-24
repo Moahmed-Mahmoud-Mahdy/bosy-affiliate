@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { toast } from 'sonner'
 import { useUIStore } from '@/stores/ui-store'
+import { useT } from '@/hooks/use-t'
 import { formatEGP, formatDateTime, formatDate } from '@/lib/status-config'
 import {
   ArrowLeft,
@@ -123,16 +124,16 @@ function parseImages(images: string | null | undefined): string[] {
 
 // Status lifecycle steps for the visual stepper
 const LIFECYCLE_STEPS = [
-  { key: 'PENDING', label: 'Pending' },
-  { key: 'APPROVED', label: 'Approved' },
-  { key: 'PREPARING', label: 'Preparing' },
-  { key: 'SHIPPED', label: 'Shipped' },
-  { key: 'OUT_FOR_DELIVERY', label: 'Out for Delivery' },
-  { key: 'DELIVERED', label: 'Delivered' },
+  'PENDING',
+  'APPROVED',
+  'PREPARING',
+  'SHIPPED',
+  'OUT_FOR_DELIVERY',
+  'DELIVERED',
 ]
 
 function getStepIndex(status: string): number {
-  const idx = LIFECYCLE_STEPS.findIndex((s) => s.key === status)
+  const idx = LIFECYCLE_STEPS.indexOf(status)
   if (idx >= 0) return idx
   if (status === 'REJECTED') return 0
   if (status === 'CANCELLED') return 0
@@ -140,6 +141,7 @@ function getStepIndex(status: string): number {
 }
 
 export function OrderDetails() {
+  const { t, locale } = useT()
   const { params, setView } = useUIStore()
   const orderId: string | undefined = params?.orderId
 
@@ -161,17 +163,17 @@ export function OrderDetails() {
       const res = await fetch(`/api/orders/${orderId}`)
       if (!res.ok) {
         const data = await res.json()
-        throw new Error(data.error || 'Failed to load order')
+        throw new Error(data.error || t('orderDetails.notFoundTitle'))
       }
       const data = await res.json()
       setOrder(data.order)
     } catch (e: any) {
-      toast.error(e.message || 'Failed to load order')
+      toast.error(e.message || t('orderDetails.notFoundTitle'))
       setNotFound(true)
     } finally {
       setLoading(false)
     }
-  }, [orderId])
+  }, [orderId, t])
 
   useEffect(() => {
     loadOrder()
@@ -180,7 +182,7 @@ export function OrderDetails() {
   const handleCancel = async () => {
     if (!order) return
     if (!cancelReason.trim()) {
-      toast.error('Please provide a cancellation reason')
+      toast.error(t('orderDetails.cancelReasonRequired'))
       return
     }
     setCancelling(true)
@@ -194,13 +196,13 @@ export function OrderDetails() {
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Failed to cancel order')
-      toast.success('Order cancelled')
+      if (!res.ok) throw new Error(data.error || t('orderDetails.orderCancelled'))
+      toast.success(t('orderDetails.orderCancelled'))
       setOrder(data.order)
       setCancelOpen(false)
       setCancelReason('')
     } catch (e: any) {
-      toast.error(e.message || 'Failed to cancel order')
+      toast.error(e.message || t('orderDetails.orderCancelled'))
     } finally {
       setCancelling(false)
     }
@@ -210,7 +212,7 @@ export function OrderDetails() {
     return (
       <div className="space-y-6">
         <Button variant="ghost" size="sm" onClick={() => setView('my-orders')} className="mb-2">
-          <ArrowLeft className="h-4 w-4" /> Back to My Orders
+          <ArrowLeft className="h-4 w-4" /> {t('orderDetails.backToMyOrders')}
         </Button>
         <Skeleton className="h-8 w-1/2" />
         <div className="grid gap-4 md:grid-cols-2">
@@ -226,15 +228,15 @@ export function OrderDetails() {
     return (
       <div className="space-y-6">
         <Button variant="ghost" size="sm" onClick={() => setView('my-orders')} className="mb-2">
-          <ArrowLeft className="h-4 w-4" /> Back to My Orders
+          <ArrowLeft className="h-4 w-4" /> {t('orderDetails.backToMyOrders')}
         </Button>
         <EmptyState
           icon={Package}
-          title="Order not found"
-          description="This order may have been removed, or you don't have permission to view it."
+          title={t('orderDetails.notFoundTitle')}
+          description={t('orderDetails.notFoundDesc')}
           action={
             <Button onClick={() => setView('my-orders')} variant="outline">
-              <ArrowLeft className="h-4 w-4" /> Back to My Orders
+              <ArrowLeft className="h-4 w-4" /> {t('orderDetails.backToMyOrders')}
             </Button>
           }
         />
@@ -253,13 +255,13 @@ export function OrderDetails() {
 
   return (
     <div className="space-y-6">
-      <Button variant="ghost" size="sm" onClick={() => setView('my-orders')} className="mb-2 -ml-2">
-        <ArrowLeft className="h-4 w-4" /> Back to My Orders
+      <Button variant="ghost" size="sm" onClick={() => setView('my-orders')} className="mb-2 -ms-2">
+        <ArrowLeft className="h-4 w-4" /> {t('orderDetails.backToMyOrders')}
       </Button>
 
       <PageHeader
         title={order.orderNumber}
-        description={`Placed on ${formatDateTime(order.createdAt)}`}
+        description={t('orderDetails.placedOn', { date: formatDateTime(order.createdAt, locale) })}
         action={
           <div className="flex items-center gap-2 flex-wrap">
             <Badge
@@ -272,11 +274,11 @@ export function OrderDetails() {
             >
               {order.type === 'COMMISSION' ? (
                 <>
-                  <FileText className="h-3 w-3 mr-0.5" /> Commission
+                  <FileText className="h-3 w-3 me-0.5" /> {t('orderType.COMMISSION.short')}
                 </>
               ) : (
                 <>
-                  <Package className="h-3 w-3 mr-0.5" /> Product
+                  <Package className="h-3 w-3 me-0.5" /> {t('orderType.PRODUCT.short')}
                 </>
               )}
             </Badge>
@@ -292,10 +294,10 @@ export function OrderDetails() {
             <AlertCircle className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-red-900">This order was rejected</p>
+            <p className="text-sm font-semibold text-red-900">{t('orderDetails.rejectedTitle')}</p>
             <p className="text-sm text-red-700 mt-0.5">{order.rejectionReason}</p>
             <p className="text-xs text-red-600 mt-2">
-              You can submit a new order with corrected details if needed.
+              {t('orderDetails.rejectedHint')}
             </p>
           </div>
         </div>
@@ -308,7 +310,7 @@ export function OrderDetails() {
             <XCircle className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-gray-900">This order was cancelled</p>
+            <p className="text-sm font-semibold text-gray-900">{t('orderDetails.cancelledTitle')}</p>
             <p className="text-sm text-gray-700 mt-0.5">{order.cancellationReason}</p>
           </div>
         </div>
@@ -322,9 +324,9 @@ export function OrderDetails() {
               <Clock className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-brand-brown">Awaiting admin review</p>
+              <p className="text-sm font-semibold text-brand-brown">{t('orderDetails.awaitingReviewTitle')}</p>
               <p className="text-sm text-muted-foreground">
-                This order is pending approval. You can cancel it before it&apos;s approved if needed.
+                {t('orderDetails.awaitingReviewDesc')}
               </p>
             </div>
           </div>
@@ -333,7 +335,7 @@ export function OrderDetails() {
             onClick={() => setCancelOpen(true)}
             className="border-brand-red/40 text-brand-red hover:bg-brand-red/5 shrink-0"
           >
-            <XCircle className="h-4 w-4" /> Cancel Order
+            <XCircle className="h-4 w-4" /> {t('orderDetails.cancelOrder')}
           </Button>
         </div>
       )}
@@ -345,10 +347,10 @@ export function OrderDetails() {
             <Wallet className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-brand-brown">Profit pending admin review</p>
+            <p className="text-sm font-semibold text-brand-brown">{t('orderDetails.commissionPendingTitle')}</p>
             <p className="text-sm text-brand-brown/80">
-              For commission orders, profit is calculated once an admin approves your request and sets
-              the actual cost. Your profit will be <span className="font-medium">Selling Price − Actual Cost</span>.
+              {t('orderDetails.commissionPendingDesc')}{' '}
+              <span className="font-medium">{t('orderDetails.commissionPendingFormula')}</span>
             </p>
           </div>
         </div>
@@ -359,17 +361,17 @@ export function OrderDetails() {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-sm flex items-center gap-2">
-              <PackageCheck className="h-4 w-4 text-brand-gold" /> Order Progress
+              <PackageCheck className="h-4 w-4 text-brand-gold" /> {t('orderDetails.orderProgress')}
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-0">
             <div className="flex items-center overflow-x-auto pb-2 -mx-1 px-1">
-              {LIFECYCLE_STEPS.map((step, idx) => {
+              {LIFECYCLE_STEPS.map((stepKey, idx) => {
                 const isComplete = stepIndex >= 0 && idx < stepIndex
                 const isCurrent = idx === stepIndex
                 const isFuture = stepIndex >= 0 && idx > stepIndex
                 return (
-                  <div key={step.key} className="flex items-center min-w-fit">
+                  <div key={stepKey} className="flex items-center min-w-fit">
                     <div className="flex flex-col items-center text-center min-w-[80px]">
                       <div
                         className={`flex h-9 w-9 items-center justify-center rounded-full border-2 transition-colors ${
@@ -399,7 +401,7 @@ export function OrderDetails() {
                             : 'text-muted-foreground'
                         }`}
                       >
-                        {step.label}
+                        {t(`status.order.${stepKey}`)}
                       </span>
                     </div>
                     {idx < LIFECYCLE_STEPS.length - 1 && (
@@ -415,8 +417,10 @@ export function OrderDetails() {
             </div>
             {isDelivered && (
               <p className="mt-3 text-xs text-emerald-700 flex items-center gap-1">
-                <Check className="h-3.5 w-3.5" /> Order delivered on{' '}
-                {order.shipping?.deliveredAt ? formatDate(order.shipping.deliveredAt) : 'recently'}
+                <Check className="h-3.5 w-3.5" />{' '}
+                {t('orderDetails.deliveredOn', {
+                  date: order.shipping?.deliveredAt ? formatDate(order.shipping.deliveredAt, locale) : t('orderDetails.deliveredRecently'),
+                })}
               </p>
             )}
           </CardContent>
@@ -428,50 +432,50 @@ export function OrderDetails() {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-sm flex items-center gap-2">
-              <User className="h-4 w-4 text-brand-gold" /> Customer Information
+              <User className="h-4 w-4 text-brand-gold" /> {t('orderDetails.customerInfo')}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2.5 text-sm pt-0">
             <div className="flex justify-between gap-2">
-              <span className="text-muted-foreground">Name</span>
-              <span className="font-medium text-right">{order.customerName}</span>
+              <span className="text-muted-foreground">{t('orderDetails.customerFields.name')}</span>
+              <span className="font-medium text-end">{order.customerName}</span>
             </div>
             <div className="flex justify-between gap-2">
               <span className="text-muted-foreground flex items-center gap-1">
-                <Phone className="h-3 w-3" /> Phone
+                <Phone className="h-3 w-3" /> {t('orderDetails.customerFields.phone')}
               </span>
-              <span className="font-medium">{order.customerPhone}</span>
+              <span className="font-medium" dir="ltr">{order.customerPhone}</span>
             </div>
             {order.customerSecondaryPhone && (
               <div className="flex justify-between gap-2">
-                <span className="text-muted-foreground">Secondary</span>
-                <span className="font-medium">{order.customerSecondaryPhone}</span>
+                <span className="text-muted-foreground">{t('orderDetails.customerFields.secondary')}</span>
+                <span className="font-medium" dir="ltr">{order.customerSecondaryPhone}</span>
               </div>
             )}
             <div className="flex justify-between gap-2">
               <span className="text-muted-foreground flex items-center gap-1">
-                <MapPin className="h-3 w-3" /> City
+                <MapPin className="h-3 w-3" /> {t('orderDetails.customerFields.city')}
               </span>
-              <span className="font-medium text-right">
-                {order.customerCity}, {order.customerGovernorate}
+              <span className="font-medium text-end">
+                {order.customerCity}, {t('governorate.' + order.customerGovernorate)}
               </span>
             </div>
             <div>
-              <span className="text-muted-foreground">Address</span>
+              <span className="text-muted-foreground">{t('orderDetails.customerFields.address')}</span>
               <p className="mt-0.5">{order.customerAddress}</p>
             </div>
             {order.customerNotes && (
               <div>
                 <span className="text-muted-foreground flex items-center gap-1">
-                  <StickyNote className="h-3 w-3" /> Notes
+                  <StickyNote className="h-3 w-3" /> {t('orderDetails.customerFields.notes')}
                 </span>
                 <p className="mt-0.5">{order.customerNotes}</p>
               </div>
             )}
             {order.customerReference && (
               <div>
-                <span className="text-muted-foreground">Reference</span>
-                <p className="mt-0.5 font-mono text-xs">{order.customerReference}</p>
+                <span className="text-muted-foreground">{t('orderDetails.customerFields.reference')}</span>
+                <p className="mt-0.5 font-mono text-xs" dir="ltr">{order.customerReference}</p>
               </div>
             )}
           </CardContent>
@@ -482,9 +486,9 @@ export function OrderDetails() {
           <CardHeader className="pb-3">
             <CardTitle className="text-sm flex items-center gap-2">
               {order.type === 'COMMISSION' ? (
-                <><FileText className="h-4 w-4 text-brand-gold" /> Requested</>
+                <><FileText className="h-4 w-4 text-brand-gold" /> {t('orderDetails.requestedTitle')}</>
               ) : (
-                <><Package className="h-4 w-4 text-brand-gold" /> Product</>
+                <><Package className="h-4 w-4 text-brand-gold" /> {t('orderDetails.productTitle')}</>
               )}
             </CardTitle>
           </CardHeader>
@@ -502,7 +506,7 @@ export function OrderDetails() {
                   <div className="min-w-0">
                     <p className="font-medium truncate">{order.product.name}</p>
                     <p className="text-xs text-muted-foreground">
-                      Catalog base: {formatEGP(order.product.finalPrice)}
+                      {t('orderDetails.catalogBase', { price: formatEGP(order.product.finalPrice, locale) })}
                     </p>
                   </div>
                 </div>
@@ -513,13 +517,13 @@ export function OrderDetails() {
             ) : (
               <>
                 <div>
-                  <span className="text-muted-foreground">Requested product/service</span>
+                  <span className="text-muted-foreground">{t('orderDetails.requestedProductService')}</span>
                   <p className="mt-0.5 font-medium">{order.requestedProduct || '—'}</p>
                 </div>
                 {order.description && (
                   <div>
                     <span className="text-muted-foreground flex items-center gap-1">
-                      <MessageSquare className="h-3 w-3" /> Description
+                      <MessageSquare className="h-3 w-3" /> {t('orderDetails.descriptionLabel')}
                     </span>
                     <p className="mt-0.5 text-sm whitespace-pre-wrap">{order.description}</p>
                   </div>
@@ -534,58 +538,58 @@ export function OrderDetails() {
       <Card className="border-brand-gold/30">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm flex items-center gap-2">
-            <Wallet className="h-4 w-4 text-brand-gold" /> Financial Breakdown
+            <Wallet className="h-4 w-4 text-brand-gold" /> {t('orderDetails.financialBreakdown')}
           </CardTitle>
           <CardDescription className="text-xs">
             {order.approvedAt
-              ? `Frozen at approval on ${formatDate(order.approvedAt)}`
-              : 'Values may update upon approval'}
+              ? t('orderDetails.frozenAtApproval', { date: formatDate(order.approvedAt, locale) })
+              : t('orderDetails.valuesMayUpdate')}
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-0 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Base price</span>
-              <span className="font-medium">
-                {order.basePrice != null ? formatEGP(order.basePrice) : '—'}
+              <span className="text-muted-foreground">{t('productDetails.basePrice')}</span>
+              <span className="font-medium" dir="ltr">
+                {order.basePrice != null ? formatEGP(order.basePrice, locale) : '—'}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Selling price</span>
-              <span className="font-medium">{formatEGP(order.sellingPrice)}</span>
+              <span className="text-muted-foreground">{t('productDetails.sellingPrice')}</span>
+              <span className="font-medium" dir="ltr">{formatEGP(order.sellingPrice, locale)}</span>
             </div>
             {order.type === 'COMMISSION' && (
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Actual cost</span>
-                <span className="font-medium">
-                  {order.actualCost != null ? formatEGP(order.actualCost) : 'Pending admin'}
+                <span className="text-muted-foreground">{t('orderDetails.actualCost')}</span>
+                <span className="font-medium" dir="ltr">
+                  {order.actualCost != null ? formatEGP(order.actualCost, locale) : t('orderDetails.pendingAdmin')}
                 </span>
               </div>
             )}
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Shipping fee</span>
-              <span className="font-medium">{formatEGP(order.shippingFee)}</span>
+              <span className="text-muted-foreground">{t('orderDetails.shippingFee')}</span>
+              <span className="font-medium" dir="ltr">{formatEGP(order.shippingFee, locale)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Customer total</span>
-              <span className="font-semibold">{formatEGP(order.customerTotal)}</span>
+              <span className="text-muted-foreground">{t('orderDetails.customerTotal')}</span>
+              <span className="font-semibold" dir="ltr">{formatEGP(order.customerTotal, locale)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground flex items-center gap-1">
                 {order.paymentMethod === 'DEPOSIT' ? (
-                  <><Banknote className="h-3 w-3" /> Deposit paid</>
+                  <><Banknote className="h-3 w-3" /> {t('orderDetails.depositPaid')}</>
                 ) : (
-                  <><Receipt className="h-3 w-3" /> COD</>
+                  <><Receipt className="h-3 w-3" /> {t('orderDetails.cod')}</>
                 )}
               </span>
-              <span className="font-medium">{formatEGP(order.depositAmount)}</span>
+              <span className="font-medium" dir="ltr">{formatEGP(order.depositAmount, locale)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Remaining</span>
-              <span className="font-medium">{formatEGP(order.remainingAmount)}</span>
+              <span className="text-muted-foreground">{t('orderDetails.remaining')}</span>
+              <span className="font-medium" dir="ltr">{formatEGP(order.remainingAmount, locale)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Payment status</span>
+              <span className="text-muted-foreground">{t('orderDetails.paymentStatus')}</span>
               <PaymentStatusBadge status={order.paymentStatus} />
             </div>
           </div>
@@ -599,16 +603,16 @@ export function OrderDetails() {
                 <TrendingUp className="h-4 w-4" />
               </div>
               <div>
-                <p className="text-xs font-medium text-emerald-900">Your Profit</p>
+                <p className="text-xs font-medium text-emerald-900">{t('orderDetails.yourProfitLabel')}</p>
                 <p className="text-xs text-emerald-700">
-                  {order.type === 'PRODUCT' && 'Selling price − Base price'}
-                  {order.type === 'COMMISSION' && order.actualCost != null && 'Selling price − Actual cost'}
-                  {order.type === 'COMMISSION' && order.actualCost == null && 'Set by admin at approval'}
+                  {order.type === 'PRODUCT' && t('orderDetails.profitProduct')}
+                  {order.type === 'COMMISSION' && order.actualCost != null && t('orderDetails.profitCommission')}
+                  {order.type === 'COMMISSION' && order.actualCost == null && t('orderDetails.profitSetByAdmin')}
                 </p>
               </div>
             </div>
-            <p className={`text-xl font-bold ${order.marketerProfit > 0 ? 'text-emerald-700' : 'text-muted-foreground'}`}>
-              {isCommissionPending ? '—' : formatEGP(order.marketerProfit)}
+            <p className={`text-xl font-bold ${order.marketerProfit > 0 ? 'text-emerald-700' : 'text-muted-foreground'}`} dir="ltr">
+              {isCommissionPending ? '—' : formatEGP(order.marketerProfit, locale)}
             </p>
           </div>
         </CardContent>
@@ -619,35 +623,35 @@ export function OrderDetails() {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-sm flex items-center gap-2">
-              <Truck className="h-4 w-4 text-brand-gold" /> Shipping Information
+              <Truck className="h-4 w-4 text-brand-gold" /> {t('orderDetails.shippingInfo')}
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-0 space-y-2 text-sm">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Shipping company</span>
+                <span className="text-muted-foreground">{t('orderDetails.shippingCompany')}</span>
                 <span className="font-medium">{order.shipping.shippingCompany || '—'}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Tracking #</span>
-                <span className="font-mono text-xs">{order.shipping.trackingNumber || '—'}</span>
+                <span className="text-muted-foreground">{t('orderDetails.trackingNum')}</span>
+                <span className="font-mono text-xs" dir="ltr">{order.shipping.trackingNumber || '—'}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Shipping status</span>
-                <Badge variant="outline">{order.shipping.shippingStatus}</Badge>
+                <span className="text-muted-foreground">{t('orderDetails.shippingStatus')}</span>
+                <Badge variant="outline">{t('status.shipping.' + order.shipping.shippingStatus)}</Badge>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Shipped at</span>
-                <span>{order.shipping.shippedAt ? formatDate(order.shipping.shippedAt) : '—'}</span>
+                <span className="text-muted-foreground">{t('orderDetails.shippedAt')}</span>
+                <span>{order.shipping.shippedAt ? formatDate(order.shipping.shippedAt, locale) : '—'}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Delivered at</span>
-                <span>{order.shipping.deliveredAt ? formatDate(order.shipping.deliveredAt) : '—'}</span>
+                <span className="text-muted-foreground">{t('orderDetails.deliveredAt')}</span>
+                <span>{order.shipping.deliveredAt ? formatDate(order.shipping.deliveredAt, locale) : '—'}</span>
               </div>
             </div>
             {order.shipping.notes && (
               <div>
-                <span className="text-muted-foreground">Notes</span>
+                <span className="text-muted-foreground">{t('common.notes')}</span>
                 <p className="mt-0.5 text-sm">{order.shipping.notes}</p>
               </div>
             )}
@@ -660,7 +664,7 @@ export function OrderDetails() {
         <Card className="border-brand-gold/30 bg-brand-gold/5">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm flex items-center gap-2">
-              <Wallet className="h-4 w-4 text-brand-gold" /> Earning Status
+              <Wallet className="h-4 w-4 text-brand-gold" /> {t('orderDetails.walletTransaction')}
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-0">
@@ -672,36 +676,36 @@ export function OrderDetails() {
                 <div>
                   <p className="text-sm font-medium text-brand-brown">{wt.description}</p>
                   <p className="text-xs text-muted-foreground">
-                    Recorded on {formatDate(wt.createdAt)}
+                    {t('orderDetails.recordedOn', { date: formatDate(wt.createdAt, locale) })}
                   </p>
                 </div>
               </div>
               <div className="flex flex-col sm:items-end">
-                <span className="text-lg font-bold text-brand-brown">{formatEGP(wt.amount)}</span>
+                <span className="text-lg font-bold text-brand-brown" dir="ltr">{formatEGP(wt.amount, locale)}</span>
                 {wt.status === 'PENDING' && (
                   <Badge variant="outline" className="mt-1 border-primary/40 text-primary bg-primary/10">
-                    <Clock className="h-3 w-3 mr-0.5" /> Pending — available after delivery
+                    <Clock className="h-3 w-3 me-0.5" /> {t('orderDetails.pendingAvailable')}
                   </Badge>
                 )}
                 {wt.status === 'AVAILABLE' && (
                   <Badge className="mt-1 bg-emerald-100 text-emerald-800 border border-emerald-300">
-                    <Check className="h-3 w-3 mr-0.5" /> Available in wallet
+                    <Check className="h-3 w-3 me-0.5" /> {t('orderDetails.availableInWallet')}
                   </Badge>
                 )}
                 {wt.status === 'COMPLETED' && (
                   <Badge className="mt-1 bg-emerald-100 text-emerald-800 border border-emerald-300">
-                    <Check className="h-3 w-3 mr-0.5" /> Completed
+                    <Check className="h-3 w-3 me-0.5" /> {t('orderDetails.completedBadge')}
                   </Badge>
                 )}
                 {wt.status === 'CANCELLED' && (
                   <Badge className="mt-1 bg-gray-200 text-gray-700 border border-gray-400">
-                    <XCircle className="h-3 w-3 mr-0.5" /> Cancelled
+                    <XCircle className="h-3 w-3 me-0.5" /> {t('orderDetails.cancelledBadge')}
                   </Badge>
                 )}
               </div>
             </div>
             <p className="text-xs text-muted-foreground mt-3">
-              Earnings become available in your wallet once the order is delivered.
+              {t('orderDetails.earningLifecycleNote')}
             </p>
           </CardContent>
         </Card>
@@ -710,21 +714,21 @@ export function OrderDetails() {
       {/* CTA - related actions */}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={() => setView('my-orders')}>
-          <ArrowLeft className="h-4 w-4" /> Back to Orders
+          <ArrowLeft className="h-4 w-4" /> {t('orderDetails.backToOrders')}
         </Button>
         <Button
           variant="outline"
           onClick={() => setView('marketplace')}
           className="border-brand-gold/40 text-brand-brown hover:bg-brand-gold/5"
         >
-          <ShoppingBag className="h-4 w-4" /> Browse Marketplace
+          <ShoppingBag className="h-4 w-4" /> {t('orderDetails.browseMarketplace')}
         </Button>
         {wt && wt.status === 'AVAILABLE' && (
           <Button
             onClick={() => setView('wallet')}
             className="bg-brand-gold text-brand-brown hover:bg-brand-gold/90"
           >
-            <Wallet className="h-4 w-4" /> Go to Wallet
+            <Wallet className="h-4 w-4" /> {t('orderDetails.goToWallet')}
           </Button>
         )}
       </div>
@@ -733,27 +737,26 @@ export function OrderDetails() {
       <AlertDialog open={cancelOpen} onOpenChange={setCancelOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Cancel this order?</AlertDialogTitle>
+            <AlertDialogTitle>{t('orderDetails.cancelOrder')}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. The order will be marked as cancelled and any pending
-              earnings will be reversed. Please provide a reason.
+              {t('orderDetails.cancelDialogDesc')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="py-2">
             <Label htmlFor="cancel-reason" className="text-sm font-medium">
-              Cancellation reason <span className="text-destructive">*</span>
+              {t('orderDetails.cancelReasonLabel')} <span className="text-destructive">*</span>
             </Label>
             <Textarea
               id="cancel-reason"
               rows={3}
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
-              placeholder="Why are you cancelling this order?"
+              placeholder={t('orderDetails.cancelReasonPlaceholder')}
               className="mt-1.5"
             />
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={cancelling}>Keep Order</AlertDialogCancel>
+            <AlertDialogCancel disabled={cancelling}>{t('orderDetails.keepOrder')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault()
@@ -763,7 +766,7 @@ export function OrderDetails() {
               className="bg-brand-red text-white hover:bg-brand-red/90"
             >
               {cancelling ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
-              Cancel Order
+              {t('orderDetails.cancelOrder')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

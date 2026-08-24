@@ -33,29 +33,34 @@ export const ORDER_STATUSES = Object.keys(ORDER_STATUS_CONFIG)
 export const PAYMENT_STATUSES = Object.keys(PAYMENT_STATUS_CONFIG)
 
 // EGP currency formatter
-export function formatEGP(amount: number): string {
-  return new Intl.NumberFormat('en-US', {
+export function formatEGP(amount: number, locale: 'en' | 'ar' = 'en'): string {
+  const localeCode = locale === 'ar' ? 'ar-EG' : 'en-US'
+  const num = new Intl.NumberFormat(localeCode, {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
-  }).format(amount) + ' EGP'
+  }).format(amount)
+  return locale === 'ar' ? `${num} ج.م` : `${num} EGP`
 }
 
-export function formatNumber(n: number): string {
-  return new Intl.NumberFormat('en-US').format(n)
+export function formatNumber(n: number, locale: 'en' | 'ar' = 'en'): string {
+  const localeCode = locale === 'ar' ? 'ar-EG' : 'en-US'
+  return new Intl.NumberFormat(localeCode).format(n)
 }
 
-export function formatDate(date: Date | string): string {
+export function formatDate(date: Date | string, locale: 'en' | 'ar' = 'en'): string {
   const d = typeof date === 'string' ? new Date(date) : date
-  return d.toLocaleDateString('en-GB', {
+  const localeCode = locale === 'ar' ? 'ar-EG' : 'en-GB'
+  return d.toLocaleDateString(localeCode, {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
   })
 }
 
-export function formatDateTime(date: Date | string): string {
+export function formatDateTime(date: Date | string, locale: 'en' | 'ar' = 'en'): string {
   const d = typeof date === 'string' ? new Date(date) : date
-  return d.toLocaleString('en-GB', {
+  const localeCode = locale === 'ar' ? 'ar-EG' : 'en-GB'
+  return d.toLocaleString(localeCode, {
     day: '2-digit',
     month: 'short',
     year: 'numeric',

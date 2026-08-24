@@ -2,6 +2,7 @@
 
 import { useAuthStore } from '@/stores/auth-store'
 import { useUIStore } from '@/stores/ui-store'
+import { useT } from '@/hooks/use-t'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
@@ -13,11 +14,12 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Bell, Menu, LogOut, User, Settings } from 'lucide-react'
 import { useState, useEffect } from 'react'
-import Link from 'next/link'
+import { LanguageSwitcher } from '@/components/shared/language-switcher'
 
 export function AppHeader() {
   const { user, logout } = useAuthStore()
   const { toggleSidebar, setView } = useUIStore()
+  const { t } = useT()
   const [unreadCount, setUnreadCount] = useState(0)
 
   useEffect(() => {
@@ -42,7 +44,7 @@ export function AppHeader() {
     .join('')
     .toUpperCase() || '?'
 
-  const roleLabel = user?.role === 'ADMIN' ? 'Administrator' : 'Marketer'
+  const roleLabel = user?.role === 'ADMIN' ? t('role.admin') : t('role.marketer')
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/80 backdrop-blur-md px-4 sm:px-6">
@@ -53,10 +55,13 @@ export function AppHeader() {
         onClick={toggleSidebar}
       >
         <Menu className="h-5 w-5" />
-        <span className="sr-only">Toggle sidebar</span>
+        <span className="sr-only">{t('common.close')}</span>
       </Button>
 
       <div className="flex-1" />
+
+      {/* Language switcher */}
+      <LanguageSwitcher compact />
 
       {/* Notifications */}
       <Button
@@ -76,13 +81,13 @@ export function AppHeader() {
       {/* User menu */}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button className="flex items-center gap-2 rounded-lg p-1.5 pr-3 transition-colors hover:bg-muted">
+          <button className="flex items-center gap-2 rounded-lg p-1.5 ps-3 pe-3 transition-colors hover:bg-muted">
             <Avatar className="h-8 w-8 border-2 border-primary">
               <AvatarFallback className="bg-brand-gold text-brand-brown text-xs font-bold">
                 {initials}
               </AvatarFallback>
             </Avatar>
-            <div className="hidden text-left sm:block">
+            <div className="hidden text-start sm:block">
               <p className="text-sm font-medium leading-tight">{user?.name}</p>
               <p className="text-xs text-muted-foreground">{roleLabel}</p>
             </div>
@@ -103,21 +108,21 @@ export function AppHeader() {
           <DropdownMenuSeparator />
           {user?.role === 'MARKETER' && (
             <DropdownMenuItem onClick={() => setView('profile')}>
-              <User className="mr-2 h-4 w-4" />
-              Profile
+              <User className="me-2 h-4 w-4" />
+              {t('common.profile')}
             </DropdownMenuItem>
           )}
           <DropdownMenuItem onClick={() => setView('settings')}>
-            <Settings className="mr-2 h-4 w-4" />
-            Settings
+            <Settings className="me-2 h-4 w-4" />
+            {t('common.settings')}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             onClick={() => logout()}
             className="text-destructive focus:text-destructive"
           >
-            <LogOut className="mr-2 h-4 w-4" />
-            Sign out
+            <LogOut className="me-2 h-4 w-4" />
+            {t('common.signOut')}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

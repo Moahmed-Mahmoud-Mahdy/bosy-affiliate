@@ -1,0 +1,751 @@
+     1→'use client'
+     2→
+     3→import { useState, useEffect, useCallback, useMemo } from 'react'
+     4→import { PageHeader } from '@/components/shared/page-header'
+     5→import { KpiCard } from '@/components/shared/kpi-card'
+     6→import { EmptyState } from '@/components/shared/empty-state'
+     7→import { OrderStatusBadge, PaymentStatusBadge } from '@/components/shared/status-badges'
+     8→import { Button } from '@/components/ui/button'
+     9→import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+    10→import { Input } from '@/components/ui/input'
+    11→import { Label } from '@/components/ui/label'
+    12→import { Textarea } from '@/components/ui/textarea'
+    13→import { Badge } from '@/components/ui/badge'
+    14→import { Skeleton } from '@/components/ui/skeleton'
+    15→import { Separator } from '@/components/ui/separator'
+    16→import {
+    17→  Table,
+    18→  TableBody,
+    19→  TableCell,
+    20→  TableHead,
+    21→  TableHeader,
+    22→  TableRow,
+    23→} from '@/components/ui/table'
+    24→import {
+    25→  Dialog,
+    26→  DialogContent,
+    27→  DialogDescription,
+    28→  DialogHeader,
+    29→  DialogTitle,
+    30→} from '@/components/ui/dialog'
+    31→import {
+    32→  Select,
+    33→  SelectContent,
+    34→  SelectItem,
+    35→  SelectTrigger,
+    36→  SelectValue,
+    37→} from '@/components/ui/select'
+    38→import { toast } from 'sonner'
+    39→import { formatEGP, formatNumber, formatDate, formatDateTime } from '@/lib/status-config'
+    40→import {
+    41→  FileText,
+    42→  Clock,
+    43→  CheckCircle2,
+    44→  XCircle,
+    45→  Eye,
+    46→  User,
+    47→  Phone,
+    48→  MapPin,
+    49→  AlertCircle,
+    50→  Loader2,
+    51→  Check,
+    52→  X,
+    53→  TrendingUp,
+    54→  Wallet,
+    55→  StickyNote,
+    56→} from 'lucide-react'
+    57→
+    58→// ===== Types =====
+    59→interface MarketerRef {
+    60→  id: string
+    61→  name: string
+    62→  email: string
+    63→  phone: string | null
+    64→}
+    65→
+    66→interface Order {
+    67→  id: string
+    68→  orderNumber: string
+    69→  type: string
+    70→  customerName: string
+    71→  customerPhone: string
+    72→  customerGovernorate: string
+    73→  customerCity: string
+    74→  customerAddress: string
+    75→  customerNotes: string | null
+    76→  customerReference: string | null
+    77→  sellingPrice: number
+    78→  marketerProfit: number
+    79→  requestedProduct: string | null
+    80→  description: string | null
+    81→  attachments: string | null
+    82→  actualCost: number | null
+    83→  shippingFee: number
+    84→  customerTotal: number
+    85→  depositAmount: number
+    86→  remainingAmount: number
+    87→  orderStatus: string
+    88→  paymentMethod: string
+    89→  paymentStatus: string
+    90→  rejectionReason: string | null
+    91→  approvedAt: string | null
+    92→  marketerId: string
+    93→  createdAt: string
+    94→  marketer: MarketerRef | null
+    95→}
+    96→
+    97→const STATUS_OPTIONS = [
+    98→  { value: 'all', label: 'All statuses' },
+    99→  { value: 'PENDING', label: 'Pending' },
+   100→  { value: 'APPROVED', label: 'Approved' },
+   101→  { value: 'REJECTED', label: 'Rejected' },
+   102→  { value: 'PREPARING', label: 'Preparing' },
+   103→  { value: 'SHIPPED', label: 'Shipped' },
+   104→  { value: 'DELIVERED', label: 'Delivered' },
+   105→  { value: 'CANCELLED', label: 'Cancelled' },
+   106→]
+   107→
+   108→export function AdminCommissionOrders() {
+   109→  const [orders, setOrders] = useState<Order[]>([])
+   110→  const [loading, setLoading] = useState(true)
+   111→  const [statusFilter, setStatusFilter] = useState('all')
+   112→  const [search, setSearch] = useState('')
+   113→  const [detailsId, setDetailsId] = useState<string | null>(null)
+   114→  const [detailsOrder, setDetailsOrder] = useState<Order | null>(null)
+   115→  const [updating, setUpdating] = useState(false)
+   116→
+   117→  // Approve flow state
+   118→  const [actualCost, setActualCost] = useState('')
+   119→  const [sellingPriceOverride, setSellingPriceOverride] = useState('')
+   120→  const [rejectionReason, setRejectionReason] = useState('')
+   121→  const [approveMode, setApproveMode] = useState<'approve' | 'reject' | null>(null)
+   122→
+   123→  const loadOrders = useCallback(async () => {
+   124→    setLoading(true)
+   125→    try {
+   126→      const params = new URLSearchParams()
+   127→      params.set('type', 'COMMISSION')
+   128→      if (statusFilter !== 'all') params.set('status', statusFilter)
+   129→      if (search.trim()) params.set('search', search.trim())
+   130→      const res = await fetch(`/api/orders?${params.toString()}`)
+   131→      if (!res.ok) throw new Error('Failed to load orders')
+   132→      const data = await res.json()
+   133→      setOrders(data.orders || [])
+   134→    } catch (e: any) {
+   135→      toast.error(e.message || 'Failed to load commission orders')
+   136→    } finally {
+   137→      setLoading(false)
+   138→    }
+   139→  }, [statusFilter, search])
+   140→
+   141→  useEffect(() => {
+   142→    loadOrders()
+   143→  }, [loadOrders])
+   144→
+   145→  const pendingCount = useMemo(
+   146→    () => orders.filter((o) => o.orderStatus === 'PENDING').length,
+   147→    [orders]
+   148→  )
+   149→  const approvedCount = useMemo(
+   150→    () => orders.filter((o) => o.orderStatus === 'APPROVED').length,
+   151→    [orders]
+   152→  )
+   153→  const rejectedCount = useMemo(
+   154→    () => orders.filter((o) => o.orderStatus === 'REJECTED').length,
+   155→    [orders]
+   156→  )
+   157→
+   158→  const openDetails = async (order: Order) => {
+   159→    setDetailsId(order.id)
+   160→    setDetailsOrder(order)
+   161→    setActualCost(order.actualCost != null ? String(order.actualCost) : '')
+   162→    setSellingPriceOverride(String(order.sellingPrice))
+   163→    setRejectionReason('')
+   164→    setApproveMode(null)
+   165→    // Fetch fresh
+   166→    try {
+   167→      const res = await fetch(`/api/orders/${order.id}`)
+   168→      if (res.ok) {
+   169→        const data = await res.json()
+   170→        if (data.order) {
+   171→          setDetailsOrder(data.order)
+   172→          setActualCost(data.order.actualCost != null ? String(data.order.actualCost) : '')
+   173→          setSellingPriceOverride(String(data.order.sellingPrice))
+   174→        }
+   175→      }
+   176→    } catch {
+   177→      // ignore
+   178→    }
+   179→  }
+   180→
+   181→  const closeDetails = () => {
+   182→    setDetailsId(null)
+   183→    setDetailsOrder(null)
+   184→    setApproveMode(null)
+   185→    setActualCost('')
+   186→    setSellingPriceOverride('')
+   187→    setRejectionReason('')
+   188→  }
+   189→
+   190→  const costNum = Number(actualCost || 0)
+   191→  const spNum = Number(sellingPriceOverride || 0)
+   192→  const calculatedProfit = spNum - costNum
+   193→  const canApprove = costNum > 0 && spNum > 0 && calculatedProfit >= 0
+   194→
+   195→  const handleApprove = async () => {
+   196→    if (!detailsOrder) return
+   197→    if (costNum <= 0) {
+   198→      toast.error('Please enter an actual cost greater than zero')
+   199→      return
+   200→    }
+   201→    if (spNum <= 0) {
+   202→      toast.error('Selling price must be greater than zero')
+   203→      return
+   204→    }
+   205→    setUpdating(true)
+   206→    try {
+   207→      const body: any = { action: 'approve', actualCost: costNum }
+   208→      // Only send sellingPrice if it changed
+   209→      if (spNum !== detailsOrder.sellingPrice) {
+   210→        body.sellingPrice = spNum
+   211→      }
+   212→      const res = await fetch(`/api/orders/${detailsOrder.id}/approve`, {
+   213→        method: 'POST',
+   214→        headers: { 'Content-Type': 'application/json' },
+   215→        body: JSON.stringify(body),
+   216→      })
+   217→      const data = await res.json()
+   218→      if (!res.ok) throw new Error(data.error || 'Failed to approve order')
+   219→      toast.success(`Commission order approved. Marketer profit: ${formatEGP(data.order.marketerProfit)}`)
+   220→      setDetailsOrder(data.order)
+   221→      setApproveMode(null)
+   222→      loadOrders()
+   223→    } catch (e: any) {
+   224→      toast.error(e.message || 'Failed to approve order')
+   225→    } finally {
+   226→      setUpdating(false)
+   227→    }
+   228→  }
+   229→
+   230→  const handleReject = async () => {
+   231→    if (!detailsOrder) return
+   232→    if (!rejectionReason.trim()) {
+   233→      toast.error('Please provide a rejection reason')
+   234→      return
+   235→    }
+   236→    setUpdating(true)
+   237→    try {
+   238→      const res = await fetch(`/api/orders/${detailsOrder.id}/approve`, {
+   239→        method: 'POST',
+   240→        headers: { 'Content-Type': 'application/json' },
+   241→        body: JSON.stringify({ action: 'reject', rejectionReason: rejectionReason.trim() }),
+   242→      })
+   243→      const data = await res.json()
+   244→      if (!res.ok) throw new Error(data.error || 'Failed to reject order')
+   245→      toast.success('Commission order rejected')
+   246→      setDetailsOrder(data.order)
+   247→      setApproveMode(null)
+   248→      setRejectionReason('')
+   249→      loadOrders()
+   250→    } catch (e: any) {
+   251→      toast.error(e.message || 'Failed to reject order')
+   252→    } finally {
+   253→      setUpdating(false)
+   254→    }
+   255→  }
+   256→
+   257→  return (
+   258→    <div className="space-y-6">
+   259→      <PageHeader
+   260→        title="Commission Orders"
+   261→        description="Review custom order requests, set actual costs and approve marketer earnings"
+   262→        icon={FileText}
+   263→      />
+   264→
+   265→      {/* KPIs */}
+   266→      <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
+   267→        <KpiCard title="Total Commission" value={formatNumber(orders.length)} icon={FileText} />
+   268→        <KpiCard
+   269→          title="Pending Review"
+   270→          value={formatNumber(pendingCount)}
+   271→          subtitle="Awaiting actual cost"
+   272→          icon={Clock}
+   273→          variant="gold"
+   274→        />
+   275→        <KpiCard
+   276→          title="Approved"
+   277→          value={formatNumber(approvedCount)}
+   278→          icon={CheckCircle2}
+   279→          variant="dark"
+   280→        />
+   281→        <KpiCard
+   282→          title="Rejected"
+   283→          value={formatNumber(rejectedCount)}
+   284→          icon={XCircle}
+   285→          variant="red"
+   286→        />
+   287→      </div>
+   288→
+   289→      {/* Info banner */}
+   290→      <div className="rounded-lg border border-brand-gold/30 bg-brand-gold/5 p-4">
+   291→        <div className="flex items-start gap-3">
+   292→          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-gold/20 text-brand-gold">
+   293→            <Wallet className="h-4 w-4" />
+   294→          </div>
+   295→          <div className="space-y-1">
+   296→            <p className="text-sm font-semibold text-brand-brown">How commission orders work</p>
+   297→            <p className="text-sm text-muted-foreground">
+   298→              Marketers submit custom requests without an upfront cost. To approve, you must set the{' '}
+   299→              <span className="font-medium text-brand-brown">actual cost</span>. The marketer&apos;s
+   300→              profit will be calculated as <span className="font-medium text-brand-brown">Selling Price − Actual Cost</span>{' '}
+   301→              and added to their wallet as a pending earning.
+   302→            </p>
+   303→          </div>
+   304→        </div>
+   305→      </div>
+   306→
+   307→      {/* Filters */}
+   308→      <Card>
+   309→        <CardContent className="p-4">
+   310→          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+   311→            <div className="relative flex-1">
+   312→              <Input
+   313→                placeholder="Search by order #, customer name or phone..."
+   314→                value={search}
+   315→                onChange={(e) => setSearch(e.target.value)}
+   316→              />
+   317→            </div>
+   318→            <Select
+   319→              value={statusFilter}
+   320→              onValueChange={setStatusFilter}
+   321→            >
+   322→              <SelectTrigger className="w-full sm:w-[200px]">
+   323→                <SelectValue placeholder="All statuses" />
+   324→              </SelectTrigger>
+   325→              <SelectContent>
+   326→                {STATUS_OPTIONS.map((s) => (
+   327→                  <SelectItem key={s.value} value={s.value}>
+   328→                    {s.label}
+   329→                  </SelectItem>
+   330→                ))}
+   331→              </SelectContent>
+   332→            </Select>
+   333→          </div>
+   334→        </CardContent>
+   335→      </Card>
+   336→
+   337→      {/* Table */}
+   338→      <Card>
+   339→        <CardContent className="p-0">
+   340→          {loading ? (
+   341→            <div className="p-6 space-y-3">
+   342→              {Array.from({ length: 5 }).map((_, i) => (
+   343→                <Skeleton key={i} className="h-14 w-full" />
+   344→              ))}
+   345→            </div>
+   346→          ) : orders.length === 0 ? (
+   347→            <EmptyState
+   348→              icon={FileText}
+   349→              title="No commission orders"
+   350→              description="No commission order requests match your filters."
+   351→            />
+   352→          ) : (
+   353→            <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
+   354→              <Table>
+   355→                <TableHeader className="sticky top-0 bg-card z-10">
+   356→                  <TableRow>
+   357→                    <TableHead className="min-w-[140px]">Order #</TableHead>
+   358→                    <TableHead className="min-w-[160px]">Customer</TableHead>
+   359→                    <TableHead className="min-w-[200px]">Requested</TableHead>
+   360→                    <TableHead className="min-w-[220px]">Description</TableHead>
+   361→                    <TableHead className="text-right">Selling</TableHead>
+   362→                    <TableHead className="text-right">Actual Cost</TableHead>
+   363→                    <TableHead className="text-right">Profit</TableHead>
+   364→                    <TableHead>Status</TableHead>
+   365→                    <TableHead>Date</TableHead>
+   366→                    <TableHead className="text-right">Actions</TableHead>
+   367→                  </TableRow>
+   368→                </TableHeader>
+   369→                <TableBody>
+   370→                  {orders.map((o) => {
+   371→                    const isPending = o.orderStatus === 'PENDING'
+   372→                    return (
+   373→                      <TableRow
+   374→                        key={o.id}
+   375→                        className={`cursor-pointer transition-colors ${
+   376→                          isPending ? 'bg-amber-50/60 hover:bg-amber-100/60' : 'hover:bg-muted/40'
+   377→                        }`}
+   378→                        onClick={() => openDetails(o)}
+   379→                      >
+   380→                        <TableCell>
+   381→                          <span className="font-semibold text-sm">{o.orderNumber}</span>
+   382→                        </TableCell>
+   383→                        <TableCell>
+   384→                          <div className="flex flex-col">
+   385→                            <span className="font-medium truncate max-w-[160px]">{o.customerName}</span>
+   386→                            <span className="text-xs text-muted-foreground">{o.customerPhone}</span>
+   387→                          </div>
+   388→                        </TableCell>
+   389→                        <TableCell>
+   390→                          <span className="text-sm truncate block max-w-[200px]">{o.requestedProduct || '—'}</span>
+   391→                        </TableCell>
+   392→                        <TableCell>
+   393→                          <span className="text-xs text-muted-foreground line-clamp-2 max-w-[220px] block">
+   394→                            {o.description || '—'}
+   395→                          </span>
+   396→                        </TableCell>
+   397→                        <TableCell className="text-right font-medium">{formatEGP(o.sellingPrice)}</TableCell>
+   398→                        <TableCell className="text-right">
+   399→                          {o.actualCost != null ? (
+   400→                            <span className="font-medium">{formatEGP(o.actualCost)}</span>
+   401→                          ) : (
+   402→                            <Badge variant="outline" className="text-xs border-primary/40 text-primary bg-primary/10">
+   403→                              <Clock className="h-3 w-3 mr-0.5" /> Pending
+   404→                            </Badge>
+   405→                          )}
+   406→                        </TableCell>
+   407→                        <TableCell className="text-right">
+   408→                          {o.actualCost != null ? (
+   409→                            <span className="font-semibold text-emerald-700">{formatEGP(o.marketerProfit)}</span>
+   410→                          ) : (
+   411→                            <span className="text-xs text-muted-foreground">—</span>
+   412→                          )}
+   413→                        </TableCell>
+   414→                        <TableCell>
+   415→                          <OrderStatusBadge status={o.orderStatus} />
+   416→                        </TableCell>
+   417→                        <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+   418→                          {formatDate(o.createdAt)}
+   419→                        </TableCell>
+   420→                        <TableCell className="text-right">
+   421→                          <Button
+   422→                            variant="ghost"
+   423→                            size="sm"
+   424→                            onClick={(e) => {
+   425→                              e.stopPropagation()
+   426→                              openDetails(o)
+   427→                            }}
+   428→                          >
+   429→                            <Eye className="h-4 w-4" /> View
+   430→                          </Button>
+   431→                        </TableCell>
+   432→                      </TableRow>
+   433→                    )
+   434→                  })}
+   435→                </TableBody>
+   436→              </Table>
+   437→            </div>
+   438→          )}
+   439→        </CardContent>
+   440→      </Card>
+   441→
+   442→      {/* Details Dialog */}
+   443→      <Dialog open={!!detailsId} onOpenChange={(open) => !open && closeDetails()}>
+   444→        <DialogContent className="sm:max-w-[720px] max-h-[92vh] overflow-y-auto">
+   445→          {detailsOrder ? (
+   446→            <>
+   447→              <DialogHeader>
+   448→                <DialogTitle className="flex items-center gap-2 flex-wrap">
+   449→                  <span>{detailsOrder.orderNumber}</span>
+   450→                  <Badge variant="outline" className="border-primary/40 text-primary bg-primary/10">
+   451→                    <FileText className="h-3 w-3 mr-0.5" /> Commission
+   452→                  </Badge>
+   453→                  <OrderStatusBadge status={detailsOrder.orderStatus} />
+   454→                </DialogTitle>
+   455→                <DialogDescription>
+   456→                  Placed {formatDateTime(detailsOrder.createdAt)}
+   457→                  {detailsOrder.approvedAt && ` · Approved ${formatDate(detailsOrder.approvedAt)}`}
+   458→                </DialogDescription>
+   459→              </DialogHeader>
+   460→
+   461→              {detailsOrder.orderStatus === 'REJECTED' && detailsOrder.rejectionReason && (
+   462→                <div className="rounded-lg border border-red-200 bg-red-50 p-3 flex items-start gap-2">
+   463→                  <AlertCircle className="h-4 w-4 text-red-600 mt-0.5 shrink-0" />
+   464→                  <div>
+   465→                    <p className="text-sm font-medium text-red-900">Order Rejected</p>
+   466→                    <p className="text-sm text-red-700">{detailsOrder.rejectionReason}</p>
+   467→                  </div>
+   468→                </div>
+   469→              )}
+   470→
+   471→              {detailsOrder.orderStatus === 'PENDING' && (
+   472→                <div className="rounded-lg border border-brand-gold/40 bg-brand-gold/10 p-3 flex items-start gap-2">
+   473→                  <Clock className="h-4 w-4 text-brand-gold mt-0.5 shrink-0" />
+   474→                  <div>
+   475→                    <p className="text-sm font-semibold text-brand-brown">Pending approval</p>
+   476→                    <p className="text-sm text-brand-brown/80">
+   477→                      Set the actual cost to approve this commission order and calculate the marketer&apos;s profit.
+   478→                    </p>
+   479→                  </div>
+   480→                </div>
+   481→              )}
+   482→
+   483→              {/* Marketer */}
+   484→              {detailsOrder.marketer && (
+   485→                <div className="rounded-lg border border-brand-gold/30 bg-brand-gold/5 p-3">
+   486→                  <p className="text-xs font-medium text-muted-foreground mb-1">Marketer</p>
+   487→                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+   488→                    <span className="font-medium">{detailsOrder.marketer.name}</span>
+   489→                    <span className="text-muted-foreground">{detailsOrder.marketer.email}</span>
+   490→                    {detailsOrder.marketer.phone && (
+   491→                      <span className="text-muted-foreground">{detailsOrder.marketer.phone}</span>
+   492→                    )}
+   493→                  </div>
+   494→                </div>
+   495→              )}
+   496→
+   497→              <div className="grid gap-4 md:grid-cols-2">
+   498→                {/* Customer Info */}
+   499→                <Card>
+   500→                  <CardHeader className="pb-2">
+   501→                    <CardTitle className="text-sm flex items-center gap-2">
+   502→                      <User className="h-4 w-4 text-brand-gold" /> Customer
+   503→                    </CardTitle>
+   504→                  </CardHeader>
+   505→                  <CardContent className="space-y-2 text-sm pt-0">
+   506→                    <div className="flex justify-between gap-2">
+   507→                      <span className="text-muted-foreground">Name</span>
+   508→                      <span className="font-medium text-right">{detailsOrder.customerName}</span>
+   509→                    </div>
+   510→                    <div className="flex justify-between gap-2">
+   511→                      <span className="text-muted-foreground flex items-center gap-1">
+   512→                        <Phone className="h-3 w-3" /> Phone
+   513→                      </span>
+   514→                      <span className="font-medium">{detailsOrder.customerPhone}</span>
+   515→                    </div>
+   516→                    <div className="flex justify-between gap-2">
+   517→                      <span className="text-muted-foreground flex items-center gap-1">
+   518→                        <MapPin className="h-3 w-3" /> Location
+   519→                      </span>
+   520→                      <span className="font-medium text-right">
+   521→                        {detailsOrder.customerCity}, {detailsOrder.customerGovernorate}
+   522→                      </span>
+   523→                    </div>
+   524→                    <div>
+   525→                      <span className="text-muted-foreground">Address</span>
+   526→                      <p className="mt-0.5">{detailsOrder.customerAddress}</p>
+   527→                    </div>
+   528→                    {detailsOrder.customerNotes && (
+   529→                      <div>
+   530→                        <span className="text-muted-foreground">Notes</span>
+   531→                        <p className="mt-0.5">{detailsOrder.customerNotes}</p>
+   532→                      </div>
+   533→                    )}
+   534→                  </CardContent>
+   535→                </Card>
+   536→
+   537→                {/* Request Info */}
+   538→                <Card>
+   539→                  <CardHeader className="pb-2">
+   540→                    <CardTitle className="text-sm flex items-center gap-2">
+   541→                      <StickyNote className="h-4 w-4 text-brand-gold" /> Request
+   542→                    </CardTitle>
+   543→                  </CardHeader>
+   544→                  <CardContent className="space-y-2 text-sm pt-0">
+   545→                    <div>
+   546→                      <span className="text-muted-foreground">Requested product/service</span>
+   547→                      <p className="mt-0.5 font-medium">{detailsOrder.requestedProduct || '—'}</p>
+   548→                    </div>
+   549→                    {detailsOrder.description && (
+   550→                      <div>
+   551→                        <span className="text-muted-foreground">Description</span>
+   552→                        <p className="mt-0.5 text-sm whitespace-pre-wrap">{detailsOrder.description}</p>
+   553→                      </div>
+   554→                    )}
+   555→                    {detailsOrder.customerReference && (
+   556→                      <div>
+   557→                        <span className="text-muted-foreground">Customer reference</span>
+   558→                        <p className="mt-0.5 font-mono text-xs">{detailsOrder.customerReference}</p>
+   559→                      </div>
+   560→                    )}
+   561→                  </CardContent>
+   562→                </Card>
+   563→              </div>
+   564→
+   565→              {/* Financial */}
+   566→              <Card>
+   567→                <CardHeader className="pb-2">
+   568→                  <CardTitle className="text-sm flex items-center gap-2">
+   569→                    <Wallet className="h-4 w-4 text-brand-gold" /> Financial Snapshot
+   570→                  </CardTitle>
+   571→                </CardHeader>
+   572→                <CardContent className="pt-0">
+   573→                  <div className="grid grid-cols-2 gap-3 text-sm">
+   574→                    <div className="flex justify-between">
+   575→                      <span className="text-muted-foreground">Selling price</span>
+   576→                      <span className="font-medium">{formatEGP(detailsOrder.sellingPrice)}</span>
+   577→                    </div>
+   578→                    <div className="flex justify-between">
+   579→                      <span className="text-muted-foreground">Actual cost</span>
+   580→                      <span className="font-medium">
+   581→                        {detailsOrder.actualCost != null ? formatEGP(detailsOrder.actualCost) : 'Not set'}
+   582→                      </span>
+   583→                    </div>
+   584→                    <div className="flex justify-between">
+   585→                      <span className="text-muted-foreground">Shipping fee</span>
+   586→                      <span className="font-medium">{formatEGP(detailsOrder.shippingFee)}</span>
+   587→                    </div>
+   588→                    <div className="flex justify-between">
+   589→                      <span className="text-muted-foreground">Customer total</span>
+   590→                      <span className="font-medium">{formatEGP(detailsOrder.customerTotal)}</span>
+   591→                    </div>
+   592→                    <div className="flex justify-between">
+   593→                      <span className="text-muted-foreground">Deposit</span>
+   594→                      <span className="font-medium">{formatEGP(detailsOrder.depositAmount)}</span>
+   595→                    </div>
+   596→                    <div className="flex justify-between">
+   597→                      <span className="text-muted-foreground">Remaining</span>
+   598→                      <span className="font-medium">{formatEGP(detailsOrder.remainingAmount)}</span>
+   599→                    </div>
+   600→                    <div className="flex justify-between border-t pt-2 mt-1 col-span-2">
+   601→                      <span className="text-muted-foreground flex items-center gap-1">
+   602→                        <TrendingUp className="h-3.5 w-3.5 text-emerald-600" /> Marketer profit
+   603→                      </span>
+   604→                      <span className="font-bold text-emerald-700">
+   605→                        {detailsOrder.actualCost != null
+   606→                          ? formatEGP(detailsOrder.marketerProfit)
+   607→                          : 'Pending approval'}
+   608→                      </span>
+   609→                    </div>
+   610→                  </div>
+   611→                  <div className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
+   612→                    Payment method:
+   613→                    <Badge variant="outline">{detailsOrder.paymentMethod}</Badge>
+   614→                    <span className="mx-1">·</span>
+   615→                    Status:
+   616→                    <PaymentStatusBadge status={detailsOrder.paymentStatus} />
+   617→                  </div>
+   618→                </CardContent>
+   619→              </Card>
+   620→
+   621→              {/* Admin actions - approve flow */}
+   622→              {detailsOrder.orderStatus === 'PENDING' && (
+   623→                <>
+   624→                  <Separator />
+   625→                  <div className="space-y-3">
+   626→                    <div className="flex flex-wrap gap-2">
+   627→                      <Button
+   628→                        onClick={() => setApproveMode(approveMode === 'approve' ? null : 'approve')}
+   629→                        className="bg-emerald-600 text-white hover:bg-emerald-700"
+   630→                      >
+   631→                        <Check className="h-4 w-4" /> Approve (Set Cost)
+   632→                      </Button>
+   633→                      <Button
+   634→                        onClick={() => setApproveMode(approveMode === 'reject' ? null : 'reject')}
+   635→                        variant="outline"
+   636→                        className="border-brand-red/40 text-brand-red hover:bg-brand-red/5"
+   637→                      >
+   638→                        <X className="h-4 w-4" /> Reject
+   639→                      </Button>
+   640→                    </div>
+   641→
+   642→                    {approveMode === 'approve' && (
+   643→                      <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-4 space-y-3">
+   644→                        <div className="grid sm:grid-cols-2 gap-3">
+   645→                          <div className="space-y-1.5">
+   646→                            <Label htmlFor="cost">Actual cost (EGP) *</Label>
+   647→                            <Input
+   648→                              id="cost"
+   649→                              type="number"
+   650→                              min="0"
+   651→                              step="0.01"
+   652→                              value={actualCost}
+   653→                              onChange={(e) => setActualCost(e.target.value)}
+   654→                              placeholder="0.00"
+   655→                            />
+   656→                          </div>
+   657→                          <div className="space-y-1.5">
+   658→                            <Label htmlFor="sp">Selling price (EGP)</Label>
+   659→                            <Input
+   660→                              id="sp"
+   661→                              type="number"
+   662→                              min="0"
+   663→                              step="0.01"
+   664→                              value={sellingPriceOverride}
+   665→                              onChange={(e) => setSellingPriceOverride(e.target.value)}
+   666→                            />
+   667→                          </div>
+   668→                        </div>
+   669→                        <div className="rounded-md border border-emerald-300 bg-white p-3 flex items-center justify-between">
+   670→                          <div>
+   671→                            <p className="text-xs text-muted-foreground">Calculated marketer profit</p>
+   672→                            <p className="text-xs text-muted-foreground">
+   673→                              Selling − Actual Cost
+   674→                            </p>
+   675→                          </div>
+   676→                          <p className={`text-lg font-bold ${calculatedProfit >= 0 ? 'text-emerald-700' : 'text-brand-red'}`}>
+   677→                            {formatEGP(calculatedProfit)}
+   678→                          </p>
+   679→                        </div>
+   680→                        {calculatedProfit < 0 && costNum > 0 && (
+   681→                          <p className="text-xs text-brand-red flex items-center gap-1">
+   682→                            <AlertCircle className="h-3 w-3" />
+   683→                            Actual cost exceeds selling price — marketer profit will be negative.
+   684→                          </p>
+   685→                        )}
+   686→                        <div className="flex gap-2">
+   687→                          <Button
+   688→                            onClick={handleApprove}
+   689→                            disabled={updating || !canApprove}
+   690→                            className="bg-emerald-600 text-white hover:bg-emerald-700"
+   691→                          >
+   692→                            {updating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+   693→                            Confirm Approval
+   694→                          </Button>
+   695→                          <Button variant="outline" onClick={() => setApproveMode(null)} disabled={updating}>
+   696→                            Cancel
+   697→                          </Button>
+   698→                        </div>
+   699→                      </div>
+   700→                    )}
+   701→
+   702→                    {approveMode === 'reject' && (
+   703→                      <div className="rounded-lg border border-red-200 bg-red-50/50 p-4 space-y-2">
+   704→                        <Label htmlFor="reject" className="text-red-900">Rejection reason *</Label>
+   705→                        <Textarea
+   706→                          id="reject"
+   707→                          rows={3}
+   708→                          value={rejectionReason}
+   709→                          onChange={(e) => setRejectionReason(e.target.value)}
+   710→                          placeholder="Explain why this commission request is being rejected..."
+   711→                        />
+   712→                        <div className="flex gap-2">
+   713→                          <Button
+   714→                            onClick={handleReject}
+   715→                            disabled={updating}
+   716→                            className="bg-brand-red text-white hover:bg-brand-red/90"
+   717→                          >
+   718→                            {updating ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+   719→                            Confirm Rejection
+   720→                          </Button>
+   721→                          <Button variant="outline" onClick={() => setApproveMode(null)} disabled={updating}>
+   722→                            Cancel
+   723→                          </Button>
+   724→                        </div>
+   725→                      </div>
+   726→                    )}
+   727→                  </div>
+   728→                </>
+   729→              )}
+   730→
+   731→              {detailsOrder.orderStatus !== 'PENDING' && (
+   732→                <div className="text-xs text-muted-foreground rounded-md bg-muted/40 p-3">
+   733→                  This commission order has been{' '}
+   734→                  <span className="font-medium">{detailsOrder.orderStatus}</span>. Use the main Orders
+   735→                  screen to manage fulfilment.
+   736→                </div>
+   737→              )}
+   738→            </>
+   739→          ) : (
+   740→            <div className="space-y-3 p-6">
+   741→              <Skeleton className="h-8 w-1/2" />
+   742→              <Skeleton className="h-4 w-full" />
+   743→              <Skeleton className="h-24 w-full" />
+   744→            </div>
+   745→          )}
+   746→        </DialogContent>
+   747→      </Dialog>
+   748→    </div>
+   749→  )
+   750→}
+   751→

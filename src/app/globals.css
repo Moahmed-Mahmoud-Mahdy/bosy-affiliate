@@ -180,3 +180,48 @@
   backdrop-filter: blur(12px);
   border: 1px solid rgba(184, 155, 94, 0.2);
 }
+
+/* RTL Support */
+html[dir="rtl"] {
+  font-family: var(--font-arabic), var(--font-geist-sans), system-ui, sans-serif;
+}
+
+html[dir="rtl"] body {
+  font-family: var(--font-arabic), var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* Logical property helpers - automatically flip in RTL */
+.rtl-flip {
+  /* use with care; most Tailwind logical props handle direction automatically */
+}
+
+/* In RTL, ensure icon-based spacing flips correctly */
+html[dir="rtl"] .ltr-keep {
+  direction: ltr;
+}
+
+/* Force LTR for numbers, tracking numbers, emails, etc. */
+html[dir="rtl"] .keep-ltr {
+  direction: ltr;
+  text-align: right;
+}
+
+/* Arabic font smoothing */
+html[dir="rtl"] * {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Adjust sidebar position for RTL - sidebar should be on the right */
+html[dir="rtl"] .rtl-sidebar-right {
+  right: 0;
+  left: auto;
+}
+
+html[dir="rtl"] .rtl-translate-x-full {
+  transform: translateX(100%);
+}
+
+html[dir="rtl"] .rtl-translate-x-0 {
+  transform: translateX(0);
+}

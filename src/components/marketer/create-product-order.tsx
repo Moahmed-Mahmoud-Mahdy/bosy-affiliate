@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/select'
 import { toast } from 'sonner'
 import { useUIStore } from '@/stores/ui-store'
+import { useT } from '@/hooks/use-t'
 import { formatEGP, GOVERNORATES } from '@/lib/status-config'
 import {
   ArrowLeft,
@@ -94,6 +95,7 @@ const emptyCustomer: CustomerForm = {
 }
 
 export function CreateProductOrder() {
+  const { t, locale } = useT()
   const { params, setView } = useUIStore()
   const productId: string | undefined = params?.productId
 
@@ -119,7 +121,7 @@ export function CreateProductOrder() {
       const res = await fetch(`/api/products/${productId}`)
       if (!res.ok) {
         const data = await res.json()
-        throw new Error(data.error || 'Failed to load product')
+        throw new Error(data.error || t('createProductOrder.productNotFoundTitle'))
       }
       const data = await res.json()
       const p = data.product as Product
@@ -127,12 +129,12 @@ export function CreateProductOrder() {
       // Default selling price = final price (admin minimum) — encourage marketer to add margin
       setSellingPrice(String(p.finalPrice))
     } catch (e: any) {
-      toast.error(e.message || 'Failed to load product')
+      toast.error(e.message || t('createProductOrder.productNotFoundTitle'))
       setNotFound(true)
     } finally {
       setLoading(false)
     }
-  }, [productId])
+  }, [productId, t])
 
   useEffect(() => {
     loadProduct()
@@ -150,13 +152,13 @@ export function CreateProductOrder() {
 
   const customerErrors = useMemo(() => {
     const errs: Partial<Record<keyof CustomerForm, string>> = {}
-    if (!customer.name.trim()) errs.name = 'Customer name is required'
-    if (!customer.phone.trim()) errs.phone = 'Phone is required'
-    if (!customer.governorate) errs.governorate = 'Governorate is required'
-    if (!customer.city.trim()) errs.city = 'City is required'
-    if (!customer.address.trim()) errs.address = 'Address is required'
+    if (!customer.name.trim()) errs.name = t('createProductOrder.errors.requiredName')
+    if (!customer.phone.trim()) errs.phone = t('createProductOrder.errors.requiredPhone')
+    if (!customer.governorate) errs.governorate = t('createProductOrder.errors.requiredGovernorate')
+    if (!customer.city.trim()) errs.city = t('createProductOrder.errors.requiredCity')
+    if (!customer.address.trim()) errs.address = t('createProductOrder.errors.requiredAddress')
     return errs
-  }, [customer])
+  }, [customer, t])
 
   const canSubmit =
     !!product &&
@@ -168,21 +170,21 @@ export function CreateProductOrder() {
   const handleSubmit = async () => {
     if (!product) return
     if (sp <= 0) {
-      toast.error('Selling price must be greater than zero')
+      toast.error(t('createProductOrder.errors.priceGreaterZero'))
       return
     }
     if (sp < basePrice) {
       toast.error(
-        `Selling price must be at least ${formatEGP(basePrice)} (base price)`
+        t('createProductOrder.errors.priceAtLeastBase', { price: formatEGP(basePrice, locale) })
       )
       return
     }
     if (Object.keys(customerErrors).length > 0) {
-      toast.error('Please fill in all required customer fields')
+      toast.error(t('createProductOrder.errors.fillAllCustomer'))
       return
     }
     if (paymentMethod === 'DEPOSIT' && da > customerTotal) {
-      toast.error('Deposit cannot exceed the customer total')
+      toast.error(t('createProductOrder.errors.depositTooHigh'))
       return
     }
     setSubmitting(true)
@@ -208,13 +210,13 @@ export function CreateProductOrder() {
         body: JSON.stringify(body),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Failed to create order')
-      toast.success('Order submitted successfully', {
-        description: `Order ${data.order?.orderNumber || ''} is now pending review.`,
+      if (!res.ok) throw new Error(data.error || t('createProductOrder.orderSubmitted'))
+      toast.success(t('createProductOrder.orderSubmitted'), {
+        description: t('createProductOrder.orderSubmittedDesc', { num: data.order?.orderNumber || '' }),
       })
       setView('my-orders')
     } catch (e: any) {
-      toast.error(e.message || 'Failed to create order')
+      toast.error(e.message || t('createProductOrder.orderSubmitted'))
     } finally {
       setSubmitting(false)
     }
@@ -224,9 +226,9 @@ export function CreateProductOrder() {
     return (
       <div className="space-y-6">
         <Button variant="ghost" size="sm" disabled>
-          <ArrowLeft className="h-4 w-4" /> Back
+          <ArrowLeft className="h-4 w-4" /> {t('common.back')}
         </Button>
-        <PageHeader title="Create Product Order" description="Loading..." />
+        <PageHeader title={t('createProductOrder.title')} description={t('common.loading')} />
         <div className="grid gap-6 lg:grid-cols-3">
           <Skeleton className="h-48 lg:col-span-2" />
           <Skeleton className="h-48" />
@@ -240,17 +242,17 @@ export function CreateProductOrder() {
     return (
       <div className="space-y-6">
         <Button variant="ghost" size="sm" onClick={() => setView('marketplace')}>
-          <ArrowLeft className="h-4 w-4" /> Back to Marketplace
+          <ArrowLeft className="h-4 w-4" /> {t('productDetails.backToMarketplace')}
         </Button>
         <Card>
           <CardContent className="p-0">
             <EmptyState
               icon={Package}
-              title="Product not found"
-              description="The product you are trying to order could not be loaded."
+              title={t('createProductOrder.productNotFoundTitle')}
+              description={t('createProductOrder.productNotFoundDesc')}
               action={
                 <Button onClick={() => setView('marketplace')}>
-                  Go to Marketplace
+                  {t('createProductOrder.goToMarketplace')}
                 </Button>
               }
             />
@@ -270,14 +272,14 @@ export function CreateProductOrder() {
         onClick={() =>
           setView('product-details', { productId: product.id })
         }
-        className="-ml-2"
+        className="-ms-2"
       >
-        <ArrowLeft className="h-4 w-4" /> Back to Product
+        <ArrowLeft className="h-4 w-4" /> {t('createProductOrder.backToProduct')}
       </Button>
 
       <PageHeader
-        title="Create Product Order"
-        description="Submit a new order for this product"
+        title={t('createProductOrder.title')}
+        description={t('createProductOrder.subtitle')}
         icon={ShoppingBag}
       />
 
@@ -288,10 +290,10 @@ export function CreateProductOrder() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Package className="h-4 w-4 text-brand-gold" />
-                Product Summary
+                {t('createProductOrder.productSummary')}
               </CardTitle>
               <CardDescription>
-                The product you are creating an order for.
+                {t('createProductOrder.productSummaryDesc')}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -320,31 +322,31 @@ export function CreateProductOrder() {
                     )}
                   </div>
                   <p className="text-sm text-muted-foreground line-clamp-2">
-                    {product.description || 'No description available.'}
+                    {product.description || t('marketplace.noDescription')}
                   </p>
                   <div className="flex flex-wrap gap-4 mt-2 text-sm">
                     <div>
-                      <span className="text-muted-foreground">Base price: </span>
-                      <span className="font-medium">
-                        {formatEGP(product.basePrice)}
+                      <span className="text-muted-foreground">{t('createProductOrder.basePriceLabel')}</span>
+                      <span className="font-medium" dir="ltr">
+                        {formatEGP(product.basePrice, locale)}
                       </span>
                     </div>
                     {product.discount > 0 && (
                       <div>
                         <span className="text-muted-foreground">
-                          Discount:{' '}
+                          {t('createProductOrder.discountLabel')}
                         </span>
-                        <span className="font-medium text-brand-red">
-                          -{formatEGP(product.discount)}
+                        <span className="font-medium text-brand-red" dir="ltr">
+                          -{formatEGP(product.discount, locale)}
                         </span>
                       </div>
                     )}
                     <div>
                       <span className="text-muted-foreground">
-                        Your cost:{' '}
+                        {t('createProductOrder.yourCostLabel')}
                       </span>
-                      <span className="font-bold text-brand-gold">
-                        {formatEGP(product.finalPrice)}
+                      <span className="font-bold text-brand-gold" dir="ltr">
+                        {formatEGP(product.finalPrice, locale)}
                       </span>
                     </div>
                   </div>
@@ -358,17 +360,17 @@ export function CreateProductOrder() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Wallet className="h-4 w-4 text-brand-gold" />
-                Pricing & Payment
+                {t('createProductOrder.sections.pricing')}
               </CardTitle>
               <CardDescription>
-                Set your selling price and payment method.
+                {t('createProductOrder.pricingDesc')}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="grid gap-2">
                   <Label htmlFor="selling-price">
-                    Selling Price (EGP) <span className="text-destructive">*</span>
+                    {t('createProductOrder.fields.sellingPrice')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="selling-price"
@@ -378,7 +380,7 @@ export function CreateProductOrder() {
                     value={sellingPrice}
                     onChange={(e) => setSellingPrice(e.target.value)}
                     aria-invalid={sellingPriceError}
-                    placeholder="e.g. 2500"
+                    placeholder={t('createProductOrder.sellingPricePlaceholder')}
                   />
                   <p
                     className={
@@ -389,13 +391,13 @@ export function CreateProductOrder() {
                     }
                   >
                     {sellingPriceError
-                      ? `Must be at least ${formatEGP(basePrice)} (base price).`
-                      : `Minimum is ${formatEGP(basePrice)}.`}
+                      ? t('createProductOrder.priceMustAtLeast', { price: formatEGP(basePrice, locale) })
+                      : t('createProductOrder.priceMinHint', { price: formatEGP(basePrice, locale) })}
                   </p>
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="shipping-fee">
-                    Shipping Fee (EGP) <span className="text-destructive">*</span>
+                    {t('createProductOrder.fields.shippingFee')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="shipping-fee"
@@ -407,7 +409,7 @@ export function CreateProductOrder() {
                     placeholder="60"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Charged to the customer.
+                    {t('createProductOrder.shippingFeeCharged')}
                   </p>
                 </div>
               </div>
@@ -431,7 +433,7 @@ export function CreateProductOrder() {
                     }
                   />
                   <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                    Your profit
+                    {t('createProductOrder.yourProfitLabel')}
                   </span>
                 </div>
                 <p
@@ -441,11 +443,12 @@ export function CreateProductOrder() {
                       ? 'text-emerald-700 dark:text-emerald-400'
                       : 'text-muted-foreground')
                   }
+                  dir="ltr"
                 >
-                  {profit > 0 ? formatEGP(profit) : '—'}
+                  {profit > 0 ? formatEGP(profit, locale) : '—'}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Profit = Selling Price − Your Cost ({formatEGP(basePrice)})
+                  {t('createProductOrder.profitFormula', { price: formatEGP(basePrice, locale) })}
                 </p>
               </div>
 
@@ -453,7 +456,7 @@ export function CreateProductOrder() {
 
               {/* Payment Method */}
               <div className="grid gap-2">
-                <Label>Payment Method</Label>
+                <Label>{t('createProductOrder.fields.paymentMethod')}</Label>
                 <RadioGroup
                   value={paymentMethod}
                   onValueChange={(v) =>
@@ -479,11 +482,11 @@ export function CreateProductOrder() {
                       <div className="flex items-center gap-2">
                         <Banknote className="h-4 w-4 text-brand-gold" />
                         <span className="font-medium text-sm">
-                          Cash on Delivery
+                          {t('createProductOrder.fields.cod')}
                         </span>
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Customer pays the full amount in cash upon delivery.
+                        {t('createProductOrder.fields.codDesc')}
                       </p>
                     </div>
                   </Label>
@@ -505,11 +508,11 @@ export function CreateProductOrder() {
                       <div className="flex items-center gap-2">
                         <PiggyBank className="h-4 w-4 text-brand-gold" />
                         <span className="font-medium text-sm">
-                          Deposit
+                          {t('createProductOrder.fields.deposit')}
                         </span>
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Customer pays a deposit upfront; the rest on delivery.
+                        {t('createProductOrder.fields.depositDesc')}
                       </p>
                     </div>
                   </Label>
@@ -519,7 +522,7 @@ export function CreateProductOrder() {
               {paymentMethod === 'DEPOSIT' && (
                 <div className="grid gap-2 sm:max-w-sm">
                   <Label htmlFor="deposit-amount">
-                    Deposit Amount (EGP) <span className="text-destructive">*</span>
+                    {t('createProductOrder.fields.depositAmount')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="deposit-amount"
@@ -531,21 +534,15 @@ export function CreateProductOrder() {
                     placeholder="0"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Customer pays{' '}
-                    <span className="font-medium text-foreground">
-                      {formatEGP(da)}
-                    </span>{' '}
-                    now and{' '}
-                    <span className="font-medium text-foreground">
-                      {formatEGP(Math.max(remaining, 0))}
-                    </span>{' '}
-                    on delivery.
+                    {t('createProductOrder.depositCustomerPays', {
+                      now: formatEGP(da, locale),
+                      later: formatEGP(Math.max(remaining, 0), locale),
+                    })}
                   </p>
                   {da > customerTotal && (
                     <p className="text-xs text-destructive flex items-center gap-1">
                       <AlertCircle className="h-3 w-3" />
-                      Deposit cannot exceed the customer total (
-                      {formatEGP(customerTotal)}).
+                      {t('createProductOrder.depositTooHigh', { total: formatEGP(customerTotal, locale) })}
                     </p>
                   )}
                 </div>
@@ -558,17 +555,17 @@ export function CreateProductOrder() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <User className="h-4 w-4 text-brand-gold" />
-                Customer Data
+                {t('createProductOrder.customerData')}
               </CardTitle>
               <CardDescription>
-                Delivery information for this order.
+                {t('createProductOrder.customerDataDesc')}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="grid gap-2">
                   <Label htmlFor="cust-name">
-                    Customer Name <span className="text-destructive">*</span>
+                    {t('createProductOrder.fields.customerName')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="cust-name"
@@ -577,7 +574,7 @@ export function CreateProductOrder() {
                       setCustomer({ ...customer, name: e.target.value })
                     }
                     aria-invalid={!!customerErrors.name}
-                    placeholder="Khaled Mostafa"
+                    placeholder={t('createProductOrder.placeholderName')}
                   />
                   {customerErrors.name && (
                     <p className="text-xs text-destructive">
@@ -587,7 +584,7 @@ export function CreateProductOrder() {
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="cust-phone">
-                    Phone <span className="text-destructive">*</span>
+                    {t('createProductOrder.fields.customerPhone')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="cust-phone"
@@ -596,7 +593,8 @@ export function CreateProductOrder() {
                       setCustomer({ ...customer, phone: e.target.value })
                     }
                     aria-invalid={!!customerErrors.phone}
-                    placeholder="+201000111222"
+                    placeholder={t('createProductOrder.placeholderPhone')}
+                    dir="ltr"
                   />
                   {customerErrors.phone && (
                     <p className="text-xs text-destructive">
@@ -608,19 +606,20 @@ export function CreateProductOrder() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="grid gap-2">
-                  <Label htmlFor="cust-phone2">Secondary Phone (optional)</Label>
+                  <Label htmlFor="cust-phone2">{t('createProductOrder.fields.secondaryPhone')} ({t('common.optional')})</Label>
                   <Input
                     id="cust-phone2"
                     value={customer.secondaryPhone}
                     onChange={(e) =>
                       setCustomer({ ...customer, secondaryPhone: e.target.value })
                     }
-                    placeholder="+201000111333"
+                    placeholder={t('createProductOrder.placeholderPhone2')}
+                    dir="ltr"
                   />
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="cust-gov">
-                    Governorate <span className="text-destructive">*</span>
+                    {t('createProductOrder.fields.governorate')} <span className="text-destructive">*</span>
                   </Label>
                   <Select
                     value={customer.governorate}
@@ -633,12 +632,12 @@ export function CreateProductOrder() {
                       className="w-full"
                       aria-invalid={!!customerErrors.governorate}
                     >
-                      <SelectValue placeholder="Select governorate" />
+                      <SelectValue placeholder={t('createProductOrder.selectGovernorate')} />
                     </SelectTrigger>
                     <SelectContent>
                       {GOVERNORATES.map((g) => (
                         <SelectItem key={g} value={g}>
-                          {g}
+                          {t('governorate.' + g)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -654,7 +653,7 @@ export function CreateProductOrder() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="grid gap-2">
                   <Label htmlFor="cust-city">
-                    City <span className="text-destructive">*</span>
+                    {t('createProductOrder.fields.city')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="cust-city"
@@ -663,7 +662,7 @@ export function CreateProductOrder() {
                       setCustomer({ ...customer, city: e.target.value })
                     }
                     aria-invalid={!!customerErrors.city}
-                    placeholder="Nasr City"
+                    placeholder={t('createProductOrder.placeholderCity')}
                   />
                   {customerErrors.city && (
                     <p className="text-xs text-destructive">
@@ -673,7 +672,7 @@ export function CreateProductOrder() {
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="cust-address">
-                    Address <span className="text-destructive">*</span>
+                    {t('createProductOrder.fields.address')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="cust-address"
@@ -682,7 +681,7 @@ export function CreateProductOrder() {
                       setCustomer({ ...customer, address: e.target.value })
                     }
                     aria-invalid={!!customerErrors.address}
-                    placeholder="Street, building, floor, apartment"
+                    placeholder={t('createProductOrder.placeholderAddress')}
                   />
                   {customerErrors.address && (
                     <p className="text-xs text-destructive">
@@ -693,7 +692,7 @@ export function CreateProductOrder() {
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="cust-notes">Notes (optional)</Label>
+                <Label htmlFor="cust-notes">{t('createProductOrder.fields.notes')} ({t('common.optional')})</Label>
                 <Textarea
                   id="cust-notes"
                   rows={3}
@@ -701,7 +700,7 @@ export function CreateProductOrder() {
                   onChange={(e) =>
                     setCustomer({ ...customer, notes: e.target.value })
                   }
-                  placeholder="Any special instructions for delivery, landmark, etc."
+                  placeholder={t('createProductOrder.placeholderNotes')}
                 />
               </div>
             </CardContent>
@@ -714,84 +713,82 @@ export function CreateProductOrder() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Receipt className="h-4 w-4 text-brand-gold" />
-                Order Summary
+                {t('createProductOrder.sections.summary')}
               </CardTitle>
               <CardDescription>
-                Review before submitting the order.
+                {t('createProductOrder.summaryDesc')}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Order Type</span>
+                <span className="text-muted-foreground">{t('createProductOrder.summary.orderType')}</span>
                 <Badge
                   variant="outline"
                   className="border-brand-gold/30 text-brand-gold"
                 >
-                  Product
+                  {t('orderType.PRODUCT')}
                 </Badge>
               </div>
               <Separator />
               <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Selling Price</span>
-                <span className="font-medium">{formatEGP(sp)}</span>
+                <span className="text-muted-foreground">{t('createProductOrder.summary.sellingPrice')}</span>
+                <span className="font-medium" dir="ltr">{formatEGP(sp, locale)}</span>
               </div>
               <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Your Cost</span>
-                <span className="font-medium">{formatEGP(basePrice)}</span>
+                <span className="text-muted-foreground">{t('createProductOrder.summary.yourCost')}</span>
+                <span className="font-medium" dir="ltr">{formatEGP(basePrice, locale)}</span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground flex items-center gap-1">
                   <Truck className="h-3.5 w-3.5" />
-                  Shipping Fee
+                  {t('createProductOrder.summary.shipping')}
                 </span>
-                <span className="font-medium">{formatEGP(sf)}</span>
+                <span className="font-medium" dir="ltr">{formatEGP(sf, locale)}</span>
               </div>
               <Separator />
               <div className="flex items-center justify-between text-sm">
-                <span className="font-medium">Customer Total</span>
-                <span className="font-semibold">{formatEGP(customerTotal)}</span>
+                <span className="font-medium">{t('createProductOrder.summary.total')}</span>
+                <span className="font-semibold" dir="ltr">{formatEGP(customerTotal, locale)}</span>
               </div>
               <div className="rounded-lg p-3 border bg-emerald-50 border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-900">
                 <div className="flex items-center gap-2 mb-0.5">
                   <TrendingUp className="h-4 w-4 text-emerald-600" />
                   <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                    Your profit
+                    {t('createProductOrder.summary.profit')}
                   </span>
                 </div>
-                <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400">
-                  {profit > 0 ? formatEGP(profit) : formatEGP(0)}
+                <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400" dir="ltr">
+                  {profit > 0 ? formatEGP(profit, locale) : formatEGP(0, locale)}
                 </p>
               </div>
               {paymentMethod === 'DEPOSIT' && (
                 <>
                   <Separator />
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Deposit</span>
-                    <span className="font-medium">{formatEGP(da)}</span>
+                    <span className="text-muted-foreground">{t('createProductOrder.summary.deposit')}</span>
+                    <span className="font-medium" dir="ltr">{formatEGP(da, locale)}</span>
                   </div>
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Remaining</span>
-                    <span className="font-medium">
-                      {formatEGP(Math.max(remaining, 0))}
+                    <span className="text-muted-foreground">{t('createProductOrder.summary.remaining')}</span>
+                    <span className="font-medium" dir="ltr">
+                      {formatEGP(Math.max(remaining, 0), locale)}
                     </span>
                   </div>
                 </>
               )}
               <Separator />
               <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Payment</span>
+                <span className="text-muted-foreground">{t('createProductOrder.summary.payment')}</span>
                 <span className="font-medium">
                   {paymentMethod === 'COD'
-                    ? 'Cash on Delivery'
-                    : 'Deposit'}
+                    ? t('paymentMethod.COD')
+                    : t('paymentMethod.DEPOSIT')}
                 </span>
               </div>
               <div className="flex items-start gap-2 text-xs text-muted-foreground p-3 rounded-md bg-muted">
                 <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 shrink-0 text-brand-gold" />
                 <span>
-                  Order will be created with status{' '}
-                  <span className="font-medium text-foreground">Pending</span>{' '}
-                  and reviewed by admin before shipping.
+                  {t('createProductOrder.summary.pendingNotice')}
                 </span>
               </div>
               <Button
@@ -802,7 +799,7 @@ export function CreateProductOrder() {
                 {submitting && (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 )}
-                Submit Order
+                {t('createProductOrder.submitOrder')}
               </Button>
               <Button
                 variant="outline"
@@ -812,7 +809,7 @@ export function CreateProductOrder() {
                 }
                 disabled={submitting}
               >
-                Cancel
+                {t('common.cancel')}
               </Button>
             </CardContent>
           </Card>

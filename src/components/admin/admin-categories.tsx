@@ -46,6 +46,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { toast } from 'sonner'
+import { useT } from '@/hooks/use-t'
 import { formatNumber } from '@/lib/status-config'
 import {
   FolderTree,
@@ -77,6 +78,7 @@ interface FormState {
 const emptyForm: FormState = { name: '', description: '', active: true }
 
 export function AdminCategories() {
+  const { t, locale } = useT()
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -93,11 +95,11 @@ export function AdminCategories() {
       const data = await res.json()
       setCategories(data.categories || [])
     } catch {
-      toast.error('Failed to load categories')
+      toast.error(t('admin.categories.loadFailed'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     loadCategories()
@@ -127,7 +129,7 @@ export function AdminCategories() {
 
   const handleSave = async () => {
     if (!form.name.trim()) {
-      toast.error('Category name is required')
+      toast.error(t('admin.categories.nameRequired'))
       return
     }
     setSaving(true)
@@ -145,14 +147,14 @@ export function AdminCategories() {
         body: JSON.stringify(body),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Failed to save')
+      if (!res.ok) throw new Error(data.error || t('admin.categories.saveFailed'))
       toast.success(
-        editingId ? 'Category updated successfully' : 'Category created successfully'
+        editingId ? t('admin.categories.updated') : t('admin.categories.created')
       )
       setDialogOpen(false)
       loadCategories()
     } catch (e: any) {
-      toast.error(e.message || 'Failed to save category')
+      toast.error(e.message || t('admin.categories.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -165,13 +167,13 @@ export function AdminCategories() {
       const res = await fetch(`/api/categories/${deleteId}`, { method: 'DELETE' })
       if (!res.ok) {
         const data = await res.json()
-        throw new Error(data.error || 'Failed to delete')
+        throw new Error(data.error || t('admin.categories.deleteFailed'))
       }
-      toast.success('Category deleted')
+      toast.success(t('admin.categories.deleted'))
       setDeleteId(null)
       loadCategories()
     } catch (e: any) {
-      toast.error(e.message || 'Failed to delete category')
+      toast.error(e.message || t('admin.categories.deleteFailed'))
     } finally {
       setDeleting(false)
     }
@@ -185,28 +187,28 @@ export function AdminCategories() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ active: next }),
       })
-      if (!res.ok) throw new Error('Failed to toggle status')
-      toast.success(`Category ${next ? 'activated' : 'deactivated'}`)
+      if (!res.ok) throw new Error(t('admin.categories.toggleFailed'))
+      toast.success(next ? t('admin.products.activated') : t('admin.products.deactivated'))
       setCategories((prev) =>
         prev.map((c) => (c.id === cat.id ? { ...c, active: next } : c))
       )
     } catch (e: any) {
-      toast.error(e.message || 'Failed to update status')
+      toast.error(e.message || t('admin.categories.toggleFailed'))
     }
   }
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Categories"
-        description="Organize products into categories for easier discovery"
+        title={t('admin.categories.title')}
+        description={t('admin.categories.subtitle')}
         icon={FolderTree}
         action={
           <Button
             onClick={openCreate}
             className="bg-brand-gold text-brand-brown hover:bg-brand-gold/90"
           >
-            <Plus className="h-4 w-4" /> Add Category
+            <Plus className="h-4 w-4" /> {t('admin.categories.addCategory')}
           </Button>
         }
       />
@@ -214,19 +216,19 @@ export function AdminCategories() {
       {/* KPI Cards */}
       <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
         <KpiCard
-          title="Total Categories"
-          value={formatNumber(categories.length)}
+          title={t('admin.kpi.totalCategories')}
+          value={formatNumber(categories.length, locale)}
           icon={Folder}
         />
         <KpiCard
-          title="Active Categories"
-          value={formatNumber(activeCount)}
+          title={t('admin.kpi.activeCategories')}
+          value={formatNumber(activeCount, locale)}
           icon={Power}
           variant="gold"
         />
         <KpiCard
-          title="Linked Products"
-          value={formatNumber(totalProducts)}
+          title={t('admin.kpi.linkedProducts')}
+          value={formatNumber(totalProducts, locale)}
           icon={Package}
           variant="dark"
         />
@@ -244,14 +246,14 @@ export function AdminCategories() {
           ) : categories.length === 0 ? (
             <EmptyState
               icon={FolderTree}
-              title="No categories yet"
-              description="Create your first category to organize your products."
+              title={t('admin.categories.noCategories')}
+              description={t('admin.categories.noCategoriesDesc')}
               action={
                 <Button
                   onClick={openCreate}
                   className="bg-brand-gold text-brand-brown hover:bg-brand-gold/90"
                 >
-                  <Plus className="h-4 w-4" /> Add Category
+                  <Plus className="h-4 w-4" /> {t('admin.categories.addCategory')}
                 </Button>
               }
             />
@@ -260,11 +262,11 @@ export function AdminCategories() {
               <Table>
                 <TableHeader className="sticky top-0 bg-card z-10">
                   <TableRow>
-                    <TableHead className="min-w-[200px]">Name</TableHead>
-                    <TableHead className="min-w-[280px]">Description</TableHead>
-                    <TableHead className="text-center">Products</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead className="min-w-[200px]">{t('admin.categories.col.name')}</TableHead>
+                    <TableHead className="min-w-[280px]">{t('admin.categories.col.description')}</TableHead>
+                    <TableHead className="text-center">{t('admin.categories.col.productCount')}</TableHead>
+                    <TableHead>{t('admin.categories.col.status')}</TableHead>
+                    <TableHead className="text-end">{t('admin.categories.col.actions')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -280,7 +282,7 @@ export function AdminCategories() {
                       </TableCell>
                       <TableCell>
                         <p className="text-sm text-muted-foreground line-clamp-2 max-w-md">
-                          {cat.description || 'No description'}
+                          {cat.description || t('admin.categories.noDescription')}
                         </p>
                       </TableCell>
                       <TableCell className="text-center">
@@ -297,31 +299,31 @@ export function AdminCategories() {
                               : ''
                           }
                         >
-                          {cat.active ? 'Active' : 'Inactive'}
+                          {cat.active ? t('common.active') : t('common.inactive')}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon">
                               <MoreVertical className="h-4 w-4" />
-                              <span className="sr-only">Open actions</span>
+                              <span className="sr-only">{t('common.openActions')}</span>
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => openEdit(cat)}>
-                              <Pencil className="h-4 w-4" /> Edit
+                              <Pencil className="h-4 w-4" /> {t('common.edit')}
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => toggleActive(cat)}>
                               <Power className="h-4 w-4" />{' '}
-                              {cat.active ? 'Deactivate' : 'Activate'}
+                              {cat.active ? t('admin.marketers.actions.deactivate') : t('admin.marketers.actions.activate')}
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
                               variant="destructive"
                               onClick={() => setDeleteId(cat.id)}
                             >
-                              <Trash2 className="h-4 w-4" /> Delete
+                              <Trash2 className="h-4 w-4" /> {t('common.delete')}
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -339,42 +341,42 @@ export function AdminCategories() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-[480px]">
           <DialogHeader>
-            <DialogTitle>{editingId ? 'Edit Category' : 'Create Category'}</DialogTitle>
+            <DialogTitle>{editingId ? t('admin.categories.editTitle') : t('admin.categories.createTitle')}</DialogTitle>
             <DialogDescription>
               {editingId
-                ? 'Update category information below.'
-                : 'Add a new product category to organize your catalog.'}
+                ? t('admin.categories.editDesc')
+                : t('admin.categories.createDesc')}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">
             <div className="grid gap-2">
               <Label htmlFor="name">
-                Name <span className="text-destructive">*</span>
+                {t('common.name')} <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="name"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="Electronics"
+                placeholder={t('admin.categories.namePlaceholder')}
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="description">Description</Label>
+              <Label htmlFor="description">{t('common.description')}</Label>
               <Textarea
                 id="description"
                 rows={3}
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
-                placeholder="Describe this category..."
+                placeholder={t('admin.categories.descriptionPlaceholder')}
               />
             </div>
             <div className="flex items-center justify-between rounded-md border p-3">
-              <div className="pr-3">
+              <div className="pe-3">
                 <Label htmlFor="active" className="cursor-pointer">
-                  Active
+                  {t('admin.products.fields.active')}
                 </Label>
                 <p className="text-xs text-muted-foreground">
-                  Inactive categories are hidden from marketers
+                  {t('admin.categories.activeHint')}
                 </p>
               </div>
               <Switch
@@ -386,7 +388,7 @@ export function AdminCategories() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               onClick={handleSave}
@@ -394,7 +396,7 @@ export function AdminCategories() {
               className="bg-brand-gold text-brand-brown hover:bg-brand-gold/90"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              {editingId ? 'Save Changes' : 'Create Category'}
+              {editingId ? t('admin.categories.saveChanges') : t('admin.categories.createTitle')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -407,14 +409,13 @@ export function AdminCategories() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this category?</AlertDialogTitle>
+            <AlertDialogTitle>{t('admin.categories.deleteTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. Products currently assigned to this category will
-              become uncategorized.
+              {t('admin.categories.deleteDesc')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting}>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault()
@@ -424,7 +425,7 @@ export function AdminCategories() {
               className="bg-brand-red text-white hover:bg-brand-red/90"
             >
               {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
-              Delete
+              {t('common.delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

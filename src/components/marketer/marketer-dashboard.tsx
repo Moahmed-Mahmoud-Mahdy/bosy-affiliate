@@ -28,6 +28,7 @@ import { toast } from 'sonner'
 import { formatEGP, formatNumber, formatDateTime } from '@/lib/status-config'
 import { useAuthStore } from '@/stores/auth-store'
 import { useUIStore } from '@/stores/ui-store'
+import { useT } from '@/hooks/use-t'
 import {
   Wallet, ShoppingCart, Clock, CheckCircle2, XCircle,
   TrendingUp, Trophy, Store, PlusCircle, ArrowRight,
@@ -117,20 +118,8 @@ const STATUS_COLORS: Record<string, string> = {
   FAILED_DELIVERY: '#ef4444',
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  PENDING: 'Pending',
-  APPROVED: 'Approved',
-  PREPARING: 'Preparing',
-  SHIPPED: 'Shipped',
-  OUT_FOR_DELIVERY: 'Out for Delivery',
-  DELIVERED: 'Delivered',
-  CANCELLED: 'Cancelled',
-  REJECTED: 'Rejected',
-  RETURNED: 'Returned',
-  FAILED_DELIVERY: 'Failed',
-}
-
 export function MarketerDashboard() {
+  const { t, locale } = useT()
   const { user } = useAuthStore()
   const { setView } = useUIStore()
   const [analytics, setAnalytics] = useState<MarketerAnalyticsData | null>(null)
@@ -148,7 +137,7 @@ export function MarketerDashboard() {
       ])
       if (!aRes.ok) {
         const j = await aRes.json().catch(() => null)
-        throw new Error(j?.error || 'Failed to load dashboard')
+        throw new Error(j?.error || t('marketer.dashboard.unableToLoad'))
       }
       const aJson = await aRes.json()
       setAnalytics(aJson)
@@ -157,23 +146,26 @@ export function MarketerDashboard() {
         setRecentOrders((oJson.orders || []).slice(0, 5))
       }
     } catch (e: any) {
-      setError(e.message || 'Failed to load dashboard')
-      toast.error(e.message || 'Failed to load dashboard')
+      setError(e.message || t('marketer.dashboard.unableToLoad'))
+      toast.error(e.message || t('marketer.dashboard.unableToLoad'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     load()
   }, [load])
 
-  const greeting = user?.name ? `Welcome back, ${user.name.split(' ')[0]}!` : 'Welcome back!'
+  const firstName = user?.name ? user.name.split(' ')[0] : ''
+  const greeting = firstName
+    ? t('marketer.dashboard.greeting', { name: firstName })
+    : t('common.welcome')
 
   if (loading) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Dashboard" description={greeting} />
+        <PageHeader title={t('common.dashboard')} description={greeting} />
         <Skeleton className="h-[200px] rounded-2xl" />
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -192,11 +184,11 @@ export function MarketerDashboard() {
   if (error || !analytics) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Dashboard" description={greeting} />
+        <PageHeader title={t('common.dashboard')} description={greeting} />
         <EmptyState
           icon={Activity}
-          title="Unable to load dashboard"
-          description={error || 'Please try again later.'}
+          title={t('marketer.dashboard.unableToLoad')}
+          description={error || t('common.tryAgainLater')}
         />
       </div>
     )
@@ -206,7 +198,7 @@ export function MarketerDashboard() {
 
   // Status distribution pie data
   const pieData = statusDistribution.map((s) => ({
-    name: STATUS_LABEL[s.orderStatus] || s.orderStatus,
+    name: t(`status.order.${s.orderStatus}`),
     value: s._count,
     color: STATUS_COLORS[s.orderStatus] || CHART_COLORS.bronze,
   }))
@@ -216,7 +208,7 @@ export function MarketerDashboard() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Dashboard"
+        title={t('common.dashboard')}
         description={greeting}
         icon={Sparkles}
         action={
@@ -226,15 +218,15 @@ export function MarketerDashboard() {
               className="border-primary/30 text-primary hover:bg-primary/10"
               onClick={() => setView('marketplace')}
             >
-              <Store className="mr-2 h-4 w-4" />
-              Marketplace
+              <Store className="me-2 h-4 w-4" />
+              {t('marketer.dashboard.marketplaceBtn')}
             </Button>
             <Button
               className="bg-brand-brown text-brand-cream hover:bg-brand-brown/90"
               onClick={() => setView('create-commission-order')}
             >
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Commission Order
+              <PlusCircle className="me-2 h-4 w-4" />
+              {t('marketer.dashboard.commissionOrderBtn')}
             </Button>
           </div>
         }
@@ -242,34 +234,34 @@ export function MarketerDashboard() {
 
       {/* Wallet hero card */}
       <div className="relative overflow-hidden rounded-2xl bg-gold-gradient p-6 shadow-lg">
-        <div className="absolute right-4 top-4 opacity-20">
+        <div className="absolute end-4 top-4 opacity-20">
           <Wallet className="h-32 w-32 text-brand-brown" />
         </div>
         <div className="relative">
           <div className="flex items-center gap-2">
             <Wallet className="h-5 w-5 text-brand-brown" />
-            <p className="text-sm font-medium text-brand-brown/80">Available Balance</p>
+            <p className="text-sm font-medium text-brand-brown/80">{t('marketer.dashboard.availableBalance')}</p>
           </div>
           <p className="mt-2 text-4xl font-bold tracking-tight text-brand-brown sm:text-5xl">
-            {formatEGP(kpis.availableBalance)}
+            <span dir="ltr">{formatEGP(kpis.availableBalance, locale)}</span>
           </p>
           <div className="mt-6 flex flex-wrap gap-6">
             <div>
-              <p className="text-xs font-medium text-brand-brown/70">Pending Earnings</p>
+              <p className="text-xs font-medium text-brand-brown/70">{t('marketer.dashboard.pendingEarnings')}</p>
               <p className="mt-0.5 text-lg font-bold text-brand-brown">
-                {formatEGP(kpis.pendingEarnings)}
+                <span dir="ltr">{formatEGP(kpis.pendingEarnings, locale)}</span>
               </p>
             </div>
-            <div className="border-l border-brand-brown/20 pl-6">
-              <p className="text-xs font-medium text-brand-brown/70">Total Earnings</p>
+            <div className="border-s border-brand-brown/20 ps-6">
+              <p className="text-xs font-medium text-brand-brown/70">{t('marketer.dashboard.totalEarnings')}</p>
               <p className="mt-0.5 text-lg font-bold text-brand-brown">
-                {formatEGP(kpis.totalEarnings)}
+                <span dir="ltr">{formatEGP(kpis.totalEarnings, locale)}</span>
               </p>
             </div>
-            <div className="border-l border-brand-brown/20 pl-6">
-              <p className="text-xs font-medium text-brand-brown/70">Total Orders</p>
+            <div className="border-s border-brand-brown/20 ps-6">
+              <p className="text-xs font-medium text-brand-brown/70">{t('marketer.dashboard.totalOrders')}</p>
               <p className="mt-0.5 text-lg font-bold text-brand-brown">
-                {formatNumber(kpis.totalOrders)}
+                <span dir="ltr">{formatNumber(kpis.totalOrders, locale)}</span>
               </p>
             </div>
           </div>
@@ -279,32 +271,32 @@ export function MarketerDashboard() {
       {/* KPI cards */}
       <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
-          title="Total Orders"
-          value={formatNumber(kpis.totalOrders)}
+          title={t('marketer.dashboard.totalOrders')}
+          value={formatNumber(kpis.totalOrders, locale)}
           icon={ShoppingCart}
           variant="default"
-          subtitle="All your orders"
+          subtitle={t('marketer.dashboard.allOrdersSubtitle')}
         />
         <KpiCard
-          title="Pending"
-          value={formatNumber(kpis.pendingOrders)}
+          title={t('marketer.dashboard.pendingKpi')}
+          value={formatNumber(kpis.pendingOrders, locale)}
           icon={Clock}
           variant="gold"
-          subtitle="Awaiting review"
+          subtitle={t('marketer.dashboard.awaitingReview')}
         />
         <KpiCard
-          title="Completed"
-          value={formatNumber(kpis.completedOrders)}
+          title={t('marketer.dashboard.completedKpi')}
+          value={formatNumber(kpis.completedOrders, locale)}
           icon={CheckCircle2}
           variant="dark"
-          subtitle="Delivered"
+          subtitle={t('marketer.dashboard.deliveredSubtitle')}
         />
         <KpiCard
-          title="Cancelled"
-          value={formatNumber(kpis.cancelledOrders)}
+          title={t('marketer.dashboard.cancelledKpi')}
+          value={formatNumber(kpis.cancelledOrders, locale)}
           icon={XCircle}
           variant="red"
-          subtitle="Cancelled / rejected"
+          subtitle={t('marketer.dashboard.cancelledRejectedSubtitle')}
         />
       </div>
 
@@ -315,16 +307,16 @@ export function MarketerDashboard() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-primary" />
-              Earnings (Last 7 Days)
+              {t('marketer.dashboard.earningsChart')}
             </CardTitle>
-            <CardDescription>Daily earnings from your orders</CardDescription>
+            <CardDescription>{t('marketer.dashboard.dailyEarningsDesc')}</CardDescription>
           </CardHeader>
           <CardContent>
             {ordersByDay.every((d) => d.earnings === 0) ? (
               <EmptyState
                 icon={TrendingUp}
-                title="No earnings yet"
-                description="Your daily earnings will appear here once orders are delivered."
+                title={t('marketer.dashboard.noEarningsYet')}
+                description={t('marketer.dashboard.noEarningsDesc')}
                 className="py-8"
               />
             ) : (
@@ -346,12 +338,12 @@ export function MarketerDashboard() {
                       borderRadius: 8,
                       fontSize: 12,
                     }}
-                    formatter={(v: number) => [formatEGP(v), 'Earnings']}
+                    formatter={(v: number) => [formatEGP(v, locale), t('marketer.dashboard.chartEarningsLabel')]}
                   />
                   <Area
                     type="monotone"
                     dataKey="earnings"
-                    name="Earnings"
+                    name={t('marketer.dashboard.chartEarningsLabel')}
                     stroke={CHART_COLORS.primary}
                     fill="url(#colorEarnings)"
                     strokeWidth={2}
@@ -367,16 +359,16 @@ export function MarketerDashboard() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Activity className="h-4 w-4 text-primary" />
-              Order Status
+              {t('marketer.dashboard.orderStatusChart')}
             </CardTitle>
-            <CardDescription>Distribution by status</CardDescription>
+            <CardDescription>{t('marketer.dashboard.orderStatusChartDesc')}</CardDescription>
           </CardHeader>
           <CardContent>
             {pieData.length === 0 ? (
               <EmptyState
                 icon={Activity}
-                title="No orders yet"
-                description="Your order status distribution will appear here."
+                title={t('marketer.dashboard.noOrdersMini')}
+                description={t('marketer.dashboard.orderStatusEmptyDesc')}
                 className="py-8"
               />
             ) : (
@@ -433,16 +425,16 @@ export function MarketerDashboard() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Trophy className="h-4 w-4 text-primary" />
-              Your Top Products
+              {t('marketer.dashboard.yourTopProducts')}
             </CardTitle>
-            <CardDescription>Best sellers by delivered orders</CardDescription>
+            <CardDescription>{t('marketer.dashboard.topProductsDesc')}</CardDescription>
           </CardHeader>
           <CardContent>
             {topProducts.length === 0 ? (
               <EmptyState
                 icon={Store}
-                title="No sales yet"
-                description="Your top products will appear here once orders are delivered."
+                title={t('marketer.dashboard.noSalesYet')}
+                description={t('marketer.dashboard.noSalesDesc')}
                 className="py-8"
                 action={
                   <Button
@@ -450,8 +442,8 @@ export function MarketerDashboard() {
                     className="border-primary/30 text-primary hover:bg-primary/10"
                     onClick={() => setView('marketplace')}
                   >
-                    <Store className="mr-2 h-4 w-4" />
-                    Browse Marketplace
+                    <Store className="me-2 h-4 w-4" />
+                    {t('marketer.dashboard.browseMarketplace')}
                   </Button>
                 }
               />
@@ -470,8 +462,7 @@ export function MarketerDashboard() {
                       </div>
                       <div className="h-10 w-10 shrink-0 overflow-hidden rounded-md bg-muted">
                         {imgs[0] ? (
-                           
-                          <img src={imgs[0]} alt={p.product?.name || 'Product'} className="h-full w-full object-cover" />
+                          <img src={imgs[0]} alt={p.product?.name || ''} className="h-full w-full object-cover" />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center text-muted-foreground">
                             <ImageIcon className="h-4 w-4" />
@@ -479,12 +470,12 @@ export function MarketerDashboard() {
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{p.product?.name || 'Unknown product'}</p>
-                        <p className="text-xs text-muted-foreground">{p._count} orders</p>
+                        <p className="truncate text-sm font-medium">{p.product?.name || t('marketerAnalytics.unknownProduct')}</p>
+                        <p className="text-xs text-muted-foreground">{t('marketer.dashboard.ordersCount', { count: p._count })}</p>
                       </div>
-                      <div className="text-right">
-                        <p className="text-sm font-semibold text-emerald-600">{formatEGP(earnings)}</p>
-                        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">earned</p>
+                      <div className="text-end">
+                        <p className="text-sm font-semibold text-emerald-600" dir="ltr">{formatEGP(earnings, locale)}</p>
+                        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{t('marketer.dashboard.earnedLabel')}</p>
                       </div>
                     </div>
                   )
@@ -501,9 +492,9 @@ export function MarketerDashboard() {
               <div>
                 <CardTitle className="flex items-center gap-2">
                   <ShoppingCart className="h-4 w-4 text-primary" />
-                  Recent Orders
+                  {t('marketer.dashboard.recentOrders')}
                 </CardTitle>
-                <CardDescription>Your 5 most recent orders</CardDescription>
+                <CardDescription>{t('marketer.dashboard.recentOrdersDesc')}</CardDescription>
               </div>
               <Button
                 variant="ghost"
@@ -511,8 +502,8 @@ export function MarketerDashboard() {
                 className="text-primary hover:bg-primary/10"
                 onClick={() => setView('my-orders')}
               >
-                View all
-                <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                {t('common.viewAll')}
+                <ArrowRight className="ms-1 h-3.5 w-3.5" />
               </Button>
             </div>
           </CardHeader>
@@ -520,8 +511,8 @@ export function MarketerDashboard() {
             {recentOrders.length === 0 ? (
               <EmptyState
                 icon={ShoppingCart}
-                title="No orders yet"
-                description="Your recent orders will appear here."
+                title={t('marketer.dashboard.noOrdersMini')}
+                description={t('myOrders.emptyDesc')}
                 className="py-8"
                 action={
                   <Button
@@ -529,8 +520,8 @@ export function MarketerDashboard() {
                     className="border-primary/30 text-primary hover:bg-primary/10"
                     onClick={() => setView('marketplace')}
                   >
-                    <Store className="mr-2 h-4 w-4" />
-                    Browse Marketplace
+                    <Store className="me-2 h-4 w-4" />
+                    {t('marketer.dashboard.browseMarketplace')}
                   </Button>
                 }
               />
@@ -539,10 +530,10 @@ export function MarketerDashboard() {
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-muted/40">
-                      <TableHead>Order</TableHead>
-                      <TableHead className="hidden sm:table-cell">Customer</TableHead>
-                      <TableHead className="text-right">Profit</TableHead>
-                      <TableHead>Status</TableHead>
+                      <TableHead>{t('myOrders.col.orderNum')}</TableHead>
+                      <TableHead className="hidden sm:table-cell">{t('myOrders.col.customer')}</TableHead>
+                      <TableHead className="text-end">{t('myOrders.col.profit')}</TableHead>
+                      <TableHead>{t('myOrders.col.status')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -554,10 +545,10 @@ export function MarketerDashboard() {
                       >
                         <TableCell>
                           <div className="flex flex-col">
-                            <span className="font-mono text-xs font-medium">{o.orderNumber}</span>
+                            <span className="font-mono text-xs font-medium" dir="ltr">{o.orderNumber}</span>
                             {o.type === 'COMMISSION' && (
                               <Badge variant="outline" className="border-primary/30 text-primary bg-primary/10 mt-0.5 w-fit text-[10px]">
-                                COMM
+                                {t('orderType.COMMISSION.short')}
                               </Badge>
                             )}
                           </div>
@@ -565,10 +556,10 @@ export function MarketerDashboard() {
                         <TableCell className="hidden sm:table-cell">
                           <span className="text-sm">{o.customerName}</span>
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-end">
                           {o.marketerProfit > 0 ? (
-                            <span className="text-sm font-semibold text-emerald-600 tabular-nums">
-                              {formatEGP(o.marketerProfit)}
+                            <span className="text-sm font-semibold text-emerald-600 tabular-nums" dir="ltr">
+                              {formatEGP(o.marketerProfit, locale)}
                             </span>
                           ) : (
                             <span className="text-xs text-muted-foreground">—</span>
@@ -592,35 +583,35 @@ export function MarketerDashboard() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-primary" />
-            Quick Actions
+            {t('marketer.dashboard.quickActions')}
           </CardTitle>
-          <CardDescription>Jump straight into common tasks</CardDescription>
+          <CardDescription>{t('marketer.dashboard.quickActionsDesc')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
             <QuickAction
               icon={Store}
-              title="Browse Marketplace"
-              description="Find products to market"
+              title={t('marketer.dashboard.browseMarketplace')}
+              description={t('marketer.dashboard.browseMarketplaceDesc')}
               onClick={() => setView('marketplace')}
             />
             <QuickAction
               icon={PlusCircle}
-              title="Create Commission Order"
-              description="Submit a custom request"
+              title={t('marketer.dashboard.createCommissionOrder')}
+              description={t('marketer.dashboard.createCommissionOrderDesc')}
               onClick={() => setView('create-commission-order')}
               primary
             />
             <QuickAction
               icon={Wallet}
-              title="My Wallet"
-              description="View balance & transactions"
+              title={t('marketer.dashboard.myWallet')}
+              description={t('marketer.dashboard.myWalletDesc')}
               onClick={() => setView('wallet')}
             />
             <QuickAction
               icon={TrendingUp}
-              title="Analytics"
-              description="Track your performance"
+              title={t('marketer.dashboard.analytics')}
+              description={t('marketer.dashboard.analyticsDesc')}
               onClick={() => setView('analytics')}
             />
           </div>
@@ -648,7 +639,7 @@ function QuickAction({
       type="button"
       onClick={onClick}
       className={
-        'group flex items-start gap-3 rounded-xl border p-4 text-left transition-all hover:shadow-md ' +
+        'group flex items-start gap-3 rounded-xl border p-4 text-start transition-all hover:shadow-md ' +
         (primary
           ? 'border-primary/30 bg-primary/5 hover:bg-primary/10'
           : 'border-border bg-card hover:bg-muted/40')

@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { toast } from 'sonner'
+import { useT } from '@/hooks/use-t'
 import { formatDateTime } from '@/lib/status-config'
 import {
   History,
@@ -87,7 +88,7 @@ const TONE_DOT: Record<ActionTone, string> = {
   info: 'bg-muted-foreground',
 }
 
-// Pretty-print action: APPROVE_ORDER → "Approve Order"
+// Pretty-print action: APPROVE_ORDER → "Approve Order" (used only as fallback if no translation key)
 function prettyAction(action: string): string {
   return action
     .toLowerCase()
@@ -96,21 +97,24 @@ function prettyAction(action: string): string {
     .join(' ')
 }
 
-// Relative time formatter
-function relativeTime(dateStr: string): string {
-  const date = new Date(dateStr)
-  const diff = Date.now() - date.getTime()
-  const seconds = Math.floor(diff / 1000)
-  if (seconds < 60) return 'just now'
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes}m ago`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h ago`
-  const days = Math.floor(hours / 24)
-  if (days < 7) return `${days}d ago`
-  const weeks = Math.floor(days / 7)
-  if (weeks < 4) return `${weeks}w ago`
-  return `${Math.floor(days / 30)}mo ago`
+// ===== Relative time hook =====
+function useRelativeTime() {
+  const { t } = useT()
+  return (dateStr: string): string => {
+    const date = new Date(dateStr)
+    const diff = Date.now() - date.getTime()
+    const seconds = Math.floor(diff / 1000)
+    if (seconds < 60) return t('common.justNow')
+    const minutes = Math.floor(seconds / 60)
+    if (minutes < 60) return t('common.mAgo', { n: minutes })
+    const hours = Math.floor(minutes / 60)
+    if (hours < 24) return t('common.hAgo', { n: hours })
+    const days = Math.floor(hours / 24)
+    if (days < 7) return t('common.dAgo', { n: days })
+    const weeks = Math.floor(days / 7)
+    if (weeks < 4) return t('common.wAgo', { n: weeks })
+    return t('common.moAgo', { n: Math.floor(days / 30) })
+  }
 }
 
 // Render JSON-ish values cleanly
@@ -131,6 +135,8 @@ function renderValue(value: string | null): string {
 }
 
 export function AdminAuditLogs() {
+  const { t, locale } = useT()
+  const relativeTime = useRelativeTime()
   const [loading, setLoading] = useState(true)
   const [logs, setLogs] = useState<AuditLog[]>([])
   const [actionFilter, setActionFilter] = useState('all')
@@ -142,20 +148,31 @@ export function AdminAuditLogs() {
     setLoading(true)
     try {
       const res = await fetch('/api/audit-logs')
-      if (!res.ok) throw new Error('Failed to load audit logs')
+      if (!res.ok) throw new Error(t('admin.auditLogs.loadFailed'))
       const data: AuditLogsResponse = await res.json()
       setLogs(data.logs ?? [])
     } catch {
-      toast.error('Failed to load audit logs')
+      toast.error(t('admin.auditLogs.loadFailed'))
       setLogs([])
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     fetchLogs()
   }, [fetchLogs])
+
+  // Translate an audit action, falling back to prettyAction if no key exists
+  const translateAction = useCallback(
+    (action: string): string => {
+      const key = `audit.${action}`
+      const translated = t(key)
+      // If the translation returns the key itself (not found), fall back to prettyAction
+      return translated === key ? prettyAction(action) : translated
+    },
+    [t]
+  )
 
   // Build dynamic filter options from data
   const { actions, entities } = useMemo(() => {
@@ -202,11 +219,18 @@ export function AdminAuditLogs() {
 
   const hasFilters = actionFilter !== 'all' || entityFilter !== 'all' || search !== ''
 
+  const clearFilters = () => {
+    setSearch('')
+    setSearchInput('')
+    setActionFilter('all')
+    setEntityFilter('all')
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Audit Logs"
-        description="Track all system activities — every create, update, approval and deletion."
+        title={t('admin.auditLogs.title')}
+        description={t('admin.auditLogs.subtitle')}
         icon={History}
       />
 
@@ -221,23 +245,23 @@ export function AdminAuditLogs() {
         ) : (
           <>
             <KpiCard
-              title="Total Logged Actions"
+              title={t('admin.auditLogs.totalLoggedActions')}
               value={logs.length}
               icon={History}
-              subtitle="Last 100 shown"
+              subtitle={t('admin.auditLogs.last100')}
             />
             <KpiCard
-              title="Recent Activity"
+              title={t('admin.auditLogs.recentActivity')}
               value={recentCount}
               icon={Shield}
               variant="gold"
-              subtitle="In the last 24 hours"
+              subtitle={t('admin.auditLogs.last24h')}
             />
             <KpiCard
-              title="Entities Tracked"
+              title={t('admin.auditLogs.entitiesTracked')}
               value={entities.length}
               icon={Filter}
-              subtitle="Distinct entity types"
+              subtitle={t('admin.auditLogs.distinctEntities')}
             />
           </>
         )}
@@ -249,46 +273,46 @@ export function AdminAuditLogs() {
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
             <div className="flex-1">
               <Label htmlFor="audit-search" className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                Search
+                {t('common.search')}
               </Label>
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="audit-search"
-                  placeholder="Search user, entity, value…"
+                  placeholder={t('admin.auditLogs.searchPlaceholder')}
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') setSearch(searchInput.trim())
                   }}
-                  className="pl-9"
+                  className="ps-9"
                 />
               </div>
             </div>
             <div className="w-full sm:w-56">
-              <Label className="mb-1.5 block text-xs font-medium text-muted-foreground">Action</Label>
+              <Label className="mb-1.5 block text-xs font-medium text-muted-foreground">{t('admin.auditLogs.col.action')}</Label>
               <Select value={actionFilter} onValueChange={setActionFilter}>
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="All actions" />
+                  <SelectValue placeholder={t('admin.auditLogs.filter.allActions')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All actions</SelectItem>
+                  <SelectItem value="all">{t('admin.auditLogs.filter.allActions')}</SelectItem>
                   {actions.map((a) => (
                     <SelectItem key={a} value={a}>
-                      {prettyAction(a)}
+                      {translateAction(a)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="w-full sm:w-48">
-              <Label className="mb-1.5 block text-xs font-medium text-muted-foreground">Entity</Label>
+              <Label className="mb-1.5 block text-xs font-medium text-muted-foreground">{t('admin.auditLogs.col.entity')}</Label>
               <Select value={entityFilter} onValueChange={setEntityFilter}>
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="All entities" />
+                  <SelectValue placeholder={t('admin.auditLogs.filter.allEntities')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All entities</SelectItem>
+                  <SelectItem value="all">{t('admin.auditLogs.filter.allEntities')}</SelectItem>
                   {entities.map((e) => (
                     <SelectItem key={e} value={e}>
                       {e}
@@ -302,19 +326,11 @@ export function AdminAuditLogs() {
                 className="bg-brand-brown text-brand-cream hover:bg-brand-brown/90"
                 onClick={() => setSearch(searchInput.trim())}
               >
-                <Search className="h-4 w-4" /> Filter
+                <Search className="h-4 w-4" /> {t('common.filter')}
               </Button>
               {hasFilters && (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setSearch('')
-                    setSearchInput('')
-                    setActionFilter('all')
-                    setEntityFilter('all')
-                  }}
-                >
-                  Reset
+                <Button variant="outline" onClick={clearFilters}>
+                  {t('common.reset')}
                 </Button>
               )}
             </div>
@@ -334,24 +350,16 @@ export function AdminAuditLogs() {
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={History}
-              title={logs.length === 0 ? 'No audit logs yet' : 'No logs match your filters'}
+              title={logs.length === 0 ? t('admin.auditLogs.noLogsYet') : t('admin.auditLogs.noMatchTitle')}
               description={
                 logs.length === 0
-                  ? 'System activity will appear here as users perform actions.'
-                  : 'Try clearing filters or adjusting your search terms.'
+                  ? t('admin.auditLogs.noLogsDesc')
+                  : t('admin.auditLogs.noMatchDesc')
               }
               action={
                 hasFilters ? (
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setSearch('')
-                      setSearchInput('')
-                      setActionFilter('all')
-                      setEntityFilter('all')
-                    }}
-                  >
-                    Clear filters
+                  <Button variant="outline" onClick={clearFilters}>
+                    {t('common.clearFilters')}
                   </Button>
                 ) : undefined
               }
@@ -361,12 +369,12 @@ export function AdminAuditLogs() {
               <Table>
                 <TableHeader className="sticky top-0 z-10 bg-card">
                   <TableRow>
-                    <TableHead className="w-[180px]">Timestamp</TableHead>
-                    <TableHead className="hidden md:table-cell">User</TableHead>
-                    <TableHead>Action</TableHead>
-                    <TableHead className="hidden sm:table-cell">Entity</TableHead>
-                    <TableHead className="hidden lg:table-cell">Entity ID</TableHead>
-                    <TableHead>Change</TableHead>
+                    <TableHead className="w-[180px]">{t('admin.auditLogs.col.timestamp')}</TableHead>
+                    <TableHead className="hidden md:table-cell">{t('admin.auditLogs.col.user')}</TableHead>
+                    <TableHead>{t('admin.auditLogs.col.action')}</TableHead>
+                    <TableHead className="hidden sm:table-cell">{t('admin.auditLogs.col.entity')}</TableHead>
+                    <TableHead className="hidden lg:table-cell">{t('admin.auditLogs.col.entityId')}</TableHead>
+                    <TableHead>{t('admin.auditLogs.col.change')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -379,8 +387,8 @@ export function AdminAuditLogs() {
                             <span className="text-xs font-medium text-primary">
                               {relativeTime(log.createdAt)}
                             </span>
-                            <span className="text-[11px] text-muted-foreground" title={formatDateTime(log.createdAt)}>
-                              {formatDateTime(log.createdAt)}
+                            <span className="text-[11px] text-muted-foreground" title={formatDateTime(log.createdAt, locale)} dir="ltr">
+                              {formatDateTime(log.createdAt, locale)}
                             </span>
                           </div>
                         </TableCell>
@@ -388,10 +396,10 @@ export function AdminAuditLogs() {
                           {log.user?.name || log.user?.email ? (
                             <div className="flex flex-col">
                               <span className="text-sm font-medium">{log.user.name || '—'}</span>
-                              <span className="text-xs text-muted-foreground">{log.user.email}</span>
+                              <span dir="ltr" className="text-xs text-muted-foreground">{log.user.email}</span>
                             </div>
                           ) : (
-                            <span className="text-muted-foreground">System</span>
+                            <span className="text-muted-foreground">{t('admin.auditLogs.systemUser')}</span>
                           )}
                         </TableCell>
                         <TableCell>
@@ -399,7 +407,7 @@ export function AdminAuditLogs() {
                             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${TONE_BADGE[tone]}`}
                           >
                             <span className={`h-1.5 w-1.5 rounded-full ${TONE_DOT[tone]}`} />
-                            {prettyAction(log.action)}
+                            {translateAction(log.action)}
                           </span>
                         </TableCell>
                         <TableCell className="hidden sm:table-cell">
@@ -409,7 +417,7 @@ export function AdminAuditLogs() {
                         </TableCell>
                         <TableCell className="hidden lg:table-cell">
                           {log.entityId ? (
-                            <span className="font-mono text-xs text-muted-foreground">
+                            <span dir="ltr" className="font-mono text-xs text-muted-foreground">
                               #{log.entityId.slice(-8).toUpperCase()}
                             </span>
                           ) : (
@@ -418,11 +426,11 @@ export function AdminAuditLogs() {
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2 text-xs">
-                            <span className="font-mono text-muted-foreground line-through decoration-muted-foreground/40">
+                            <span dir="ltr" className="font-mono text-muted-foreground line-through decoration-muted-foreground/40">
                               {renderValue(log.oldValue)}
                             </span>
                             <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                            <span className="font-mono font-medium text-foreground">
+                            <span dir="ltr" className="font-mono font-medium text-foreground">
                               {renderValue(log.newValue)}
                             </span>
                           </div>
@@ -439,7 +447,7 @@ export function AdminAuditLogs() {
 
       {!loading && filtered.length > 0 && (
         <p className="text-center text-xs text-muted-foreground">
-          Showing {filtered.length} of {logs.length} log{logs.length === 1 ? '' : 's'}
+          {t('admin.auditLogs.showing', { count: filtered.length, total: logs.length })}
         </p>
       )}
     </div>

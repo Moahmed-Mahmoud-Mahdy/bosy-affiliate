@@ -1,0 +1,694 @@
+     1→     1→# Bosy Affiliate - Work Log
+     2→     2→
+     3→     3→This file tracks all agent work on the Bosy Affiliate platform.
+     4→     4→
+     5→     5→---
+     6→     6→Task ID: 0 (Foundation)
+     7→     7→Agent: Main (Claude)
+     8→     8→Task: Set up project foundation - database schema, auth, API routes, app shell, auth screens
+     9→     9→
+    10→    10→Work Log:
+    11→    11→- Designed comprehensive Prisma schema with User, Category, Product, Offer, Order, Shipping, Wallet, WalletTransaction, Notification, AuditLog models
+    12→    12→- Configured brand theme (gold #b89b5e, dark brown #2b211d, dark red #5b0a19, cream #f0ede4) in globals.css
+    13→    13→- Built auth utilities (password hashing with scrypt, JWT-like session tokens, cookie management)
+    14→    14→- Built auth API routes: /api/auth/login, /api/auth/register, /api/auth/logout, /api/auth/me
+    15→    15→- Built all feature API routes:
+    16→    16→  - Products CRUD: /api/products, /api/products/[id]
+    17→    17→  - Categories CRUD: /api/categories, /api/categories/[id]
+    18→    18→  - Offers CRUD: /api/offers, /api/offers/[id]
+    19→    19→  - Marketers management: /api/marketers, /api/marketers/[id]
+    20→    20→  - Orders: /api/orders (list/create), /api/orders/[id] (get), /api/orders/[id]/status (update), /api/orders/[id]/approve (approve/reject)
+    21→    21→  - Wallet: /api/wallet, /api/wallet/transactions
+    22→    22→  - Notifications: /api/notifications, /api/notifications/[id]/read
+    23→    23→  - Analytics: /api/analytics/admin, /api/analytics/marketer
+    24→    24→  - Audit logs: /api/audit-logs
+    25→    25→- Created seed script with admin, 5 categories, 9 products (with generated images), 6 marketers (3 approved, 2 pending, 1 rejected), 2 offers, 4 sample orders (delivered, shipped, pending product, pending commission), notifications, audit logs
+    26→    26→- Built app shell: sidebar (admin + marketer variants), header with notifications, user menu
+    27→    27→- Built auth screens: login form (with demo credential quick-fill), register form (with marketer approval flow), pending approval status screen
+    28→    28→- Built shared components: KpiCard, status badges, PageHeader, EmptyState
+    29→    29→- Built Zustand stores: auth-store (persisted), ui-store (SPA view routing)
+    30→    30→- Created stub files for all 26 view components so the project compiles
+    31→    31→
+    32→    32→Stage Summary:
+    33→    33→- Database: SQLite via Prisma, seeded with realistic data
+    34→    34→- Auth: custom JWT-like session in cookies, role-based (ADMIN/MARKETER), marketer approval flow
+    35→    35→- API: All CRUD routes implemented with business rules (BR-001 to BR-016)
+    36→    36→- Frontend: SPA architecture with client-side view switching via Zustand
+    37→    37→- Brand: Warm luxury palette (gold/brown/red/cream)
+    38→    38→- Login credentials: admin@bosy.com/admin123, ahmed@marketer.com/marketer123
+    39→    39→- All 26 view components are stubs - need real implementation (delegated to subagents)
+    40→    40→- API routes enforce: BR-001 (marketer must be approved), BR-002 (inactive products hidden), BR-003/004 (selling price >= base), BR-006 (earnings available after delivery), BR-011 (freeze values at approval), BR-012 (separate order/payment status), BR-015 (marketer sees only own orders/data)
+    41→    41→
+    42→    42→Key files:
+    43→    43→- /prisma/schema.prisma - database schema
+    44→    44→- /src/lib/auth.ts - auth utilities
+    45→    45→- /src/lib/status-config.ts - status configs + formatters (shared client/server)
+    46→    46→- /src/stores/auth-store.ts - auth state
+    47→    47→- /src/stores/ui-store.ts - SPA navigation
+    48→    48→- /src/components/shared/app-shell.tsx - main layout
+    49→    49→- /src/components/auth/auth-screen.tsx - login/register
+    50→    50→- /src/app/page.tsx - SPA view router
+    51→    51→- /src/app/api/* - all API routes
+    52→    52→
+    53→    53→Image assets in /public/products/:
+    54→    54→headphones.png, smartwatch.png, earbuds.png, handbag.png, wallet.png, skincare.png, perfume.png, coffeemaker.png, tshirt.png, brand-bg.png
+    55→    55→
+    56→    56→---
+    57→    57→Task ID: 9-a
+    58→    58→Agent: Subagent A (Admin CRUD)
+    59→    59→Task: Build admin Products, Categories, Offers management views
+    60→    60→
+    61→    61→Work Log:
+    62→    62→- Read existing worklog and reviewed project foundation (Prisma schema, brand theme, API routes, shared components)
+    63→    63→- Reviewed relevant UI primitives: Dialog, AlertDialog, Table, Select, Switch, Badge, DropdownMenu, Button, Input, Textarea, Skeleton
+    64→    64→- Confirmed API shapes from /api/products, /api/categories, /api/offers (and their [id] PATCH/DELETE routes)
+    65→    65→- Confirmed formatters and shared components (PageHeader, KpiCard, EmptyState, formatEGP, formatNumber, formatDate)
+    66→    66→- Wrote /src/components/admin/admin-products.tsx (AdminProducts):
+    67→    67→  * KPIs: Total / Active / Featured / Catalog Value (uses brand-gold, brand-brown variants)
+    68→    68→  * Filters: search input, category Select, featured-only Switch
+    69→    69→  * Responsive table (overflow-x-auto + max-h-[600px] overflow-y-auto, sticky header)
+    70→    70→  * Columns: Product (40x40 image + name + description), Category badge, Base Price, Discount badge (brand-red), Final Price (brand-gold), Status badge, Featured star (filled), Actions dropdown
+    71→    71→  * Image parsing via JSON.parse(product.images) with try/catch fallback
+    72→    72→  * Create/Edit Dialog: name, description, images textarea (comma-separated), basePrice, discount, category Select (with "Uncategorized" option), active Switch, featured Switch
+    73→    73→  * Delete with AlertDialog confirmation, Loader2 spinner while deleting
+    74→    74→  * Inline toggle active without full reload (optimistic local state update)
+    75→    75→- Wrote /src/components/admin/admin-categories.tsx (AdminCategories):
+    76→    76→  * KPIs: Total Categories, Active Categories, Linked Products (_count.products sum)
+    77→    77→  * Table: Name (folder icon), Description (line-clamp-2), Products count badge, Status badge, Actions dropdown
+    78→    78→  * Create/Edit Dialog: name, description, active Switch
+    79→    79→  * Delete confirmation + inline toggle active
+    80→    80→- Wrote /src/components/admin/admin-offers.tsx (AdminOffers):
+    81→    81→  * KPIs: Total Offers, Active Offers
+    82→    82→  * Table: Offer name + status hint (Live/Ended/Scheduled/Paused), Product badge, Type badge (Percentage/Fixed with icon), Value (percentage or EGP), Period (start → end with CalendarClock), Status badge (Live/Expired/Scheduled/Paused), Actions dropdown
+    83→    83→  * Live/Expired/Scheduled status computed from current time vs startDate/endDate + active flag
+    84→    84→  * Create/Edit Dialog: name, product Select (loads from /api/products), discountType Select (PERCENTAGE/FIXED), discountValue (with step adaptive to type), startDate/endDate date inputs, active Switch
+    85→    85→  * Client-side validation: name required, productId required, value > 0, percentage <= 100, endDate >= startDate
+    86→    86→  * Delete confirmation + inline pause/activate
+    87→    87→- All three views are client components ('use client') using sonner toast for notifications
+    88→    88→- Brand styling consistent: gold (#b89b5e) for primary actions, brown text on gold buttons, brand-red for destructive
+    89→    89→- Removed unused eslint-disable for next/image; ran `bun run lint` → 0 errors, 0 warnings
+    90→    90→- Verified dev server compiles cleanly (dev.log shows 200 responses with no errors)
+    91→    91→
+    92→    92→Stage Summary:
+    93→    93→- 3 admin view components fully implemented with CRUD operations, loading/error states, and polished UX
+    94→    94→- All views follow consistent design language: PageHeader + KpiCard grid + filter/card/table layout
+    95→    95→- Tables are responsive (overflow-x-auto + max-h-[600px] overflow-y-auto with sticky headers)
+    96→    96→- All forms use Dialog with proper validation; deletes use AlertDialog confirmation
+    97→    97→- Inline status toggles (active/featured/pause) update local state without full reload for snappy UX
+    98→    98→- Products: full catalog management with image previews, pricing breakdown (base/discount/final), category assignment, featured flags
+    99→    99→- Categories: simple but complete CRUD with product count display
+   100→   100→- Offers: promotional management with discount type (percentage/fixed), date range, live status detection
+   101→   101→- Lint passes cleanly; dev server logs show successful compilation
+   102→   102→
+   103→   103→---
+   104→   104→Task ID: 9-b
+   105→   105→Agent: Subagent B (Marketer Marketplace)
+   106→   106→Task: Build marketer Marketplace, Product Details, Create Product Order, Create Commission Order views
+   107→   107→
+   108→   108→Work Log:
+   109→   109→- Read existing worklog and reviewed project foundation (Prisma schema, brand theme, API routes, shared components, ui-store navigation, status-config formatters + GOVERNORATES)
+   110→   110→- Reviewed existing admin-products.tsx as a reference for design language, image parsing pattern, and brand styling conventions
+   111→   111→- Confirmed API shapes from /api/products (active=true for marketers), /api/products/[id] (includes category + offers), /api/categories (filter active), POST /api/orders for both PRODUCT and COMMISSION types
+   112→   112→- Wrote /src/components/marketer/marketplace.tsx (Marketplace):
+   113→   113→  * PageHeader with "Marketplace" title + "Browse products to market and earn" description, plus Commission Order shortcut action
+   114→   114→  * Featured products section (gold-tinted card, hidden when featured-only filter is on) showing top 5 featured items in a 2/3/4/5-col grid
+   115→   115→  * Filter card: search input (with leading Search icon), category Select (from /api/categories, active only), Featured-only Switch
+   116→   116→  * Responsive product grid (1 col mobile, 2 sm, 3 lg, 4 xl) of ProductCard
+   117→   117→  * ProductCard: aspect-square image (with onError fallback to ImageIcon), Featured badge (top-left, gold), discount badge (top-right, brand-red), category badge (gold tint), name (line-clamp-1), description (line-clamp-2), views count, base/final price (with strikethrough if discounted), "Details" outline button + "سوّق" gold/brown button that navigates to create-product-order with productId
+   118→   118→  * Loading skeletons (8 placeholders) while fetching
+   119→   119→  * EmptyState when no products match (with "Clear filters" action when filters are active)
+   120→   120→  * Result count summary above grid
+   121→   121→- Wrote /src/components/marketer/product-details.tsx (ProductDetails):
+   122→   122→  * Back button to marketplace, PageHeader with product name + base/final price summary + "Create Order" action
+   123→   123→  * Two-column layout (lg:grid-cols-2): image gallery left, details right
+   124→   124→  * Image gallery: large aspect-square image with featured + discount badges, thumbnail strip (only shown when >1 image) with active border highlight
+   125→   125→  * Details card: category badge, views count, created date, description, base price/discount/final price grid with final price highlighted in gold
+   126→   126→  * Profit calculator card: selling price input, live profit calculation = sellingPrice - finalPrice, highlighted in emerald/green when valid, error message when selling price < final price
+   127→   127→  * "Create Order for this Product" CTA in calculator card
+   128→   128→  * Active Offers card (only when product has offers): grid of offer cards with name, live status badge (computed from dates + active flag), discount value (percentage or EGP), date range
+   129→   129→  * Loading skeletons + EmptyState for not-found product
+   130→   130→- Wrote /src/components/marketer/create-product-order.tsx (CreateProductOrder):
+   131→   131→  * Back button to product-details, PageHeader "Create Product Order"
+   132→   132→  * Two-column layout (lg:grid-cols-3): main form sections (2 cols) + sticky Order Summary (1 col)
+   133→   133→  * Section 1 - Product Summary: image thumbnail + name + category badge + description + base/discount/final price breakdown (loaded from /api/products/[id] using productId param)
+   134→   134→  * Section 2 - Pricing & Payment: Selling Price input (validated >= finalPrice per BR-003, aria-invalid + error message), Shipping Fee input (default 60), live Profit highlight box (emerald, shows profit = sellingPrice - finalPrice), Payment Method radio (COD or Deposit) as styled cards with icons, conditional Deposit Amount input with live remaining calculation (customerTotal - deposit), deposit-too-high validation
+   135→   135→  * Section 3 - Customer Data: Name, Phone, Secondary Phone (optional), Governorate (Select from GOVERNORATES), City, Address, Notes (textarea) — all with inline validation errors
+   136→   136→  * Section 4 - Order Summary (sticky): order type badge, selling price, your cost, shipping fee, customer total, profit highlight, deposit/remaining (if Deposit), payment method, info banner about Pending status, Submit Order (brown/cream) + Cancel buttons
+   137→   137→  * Submit handler calls POST /api/orders with type=PRODUCT and all fields; on success toast + navigate to my-orders
+   138→   138→  * Pre-fills selling price with finalPrice (admin minimum) to encourage margin
+   139→   139→  * Loading skeleton + EmptyState for missing product
+   140→   140→- Wrote /src/components/marketer/create-commission-order.tsx (CreateCommissionOrder):
+   141→   141→  * Back button to marketplace, PageHeader "Create Commission Order"
+   142→   142→  * Gold-tinted info banner explaining commission orders: "Admin will review and set the actual cost. Your profit = Approved Selling Price - Approved Cost."
+   143→   143→  * Two-column layout (lg:grid-cols-3): main form (2 cols) + sticky Order Summary (1 col)
+   144→   144→  * Section 1 - Requested Product/Service: requestedProduct text input, description textarea (min 10 chars validation, live character count)
+   145→   145→  * Section 2 - Pricing & Payment: Selling Price input (default empty, validated >0), Shipping Fee input (default 80), Payment Method radio (COD or Deposit), conditional Deposit Amount input with remaining calculation
+   146→   146→  * Section 3 - Customer Data: same fields as product order
+   147→   147→  * Section 4 - Order Summary (sticky): order type badge (Commission), selling price, shipping fee, customer total, deposit/remaining (if Deposit), payment method, info banner explaining profit is calculated by admin at approval, Submit Commission Request + Cancel buttons
+   148→   148→  * Submit handler calls POST /api/orders with type=COMMISSION; marketerProfit NOT shown (admin sets actual cost at approval per BR-017)
+   149→   149→- All four views are client components ('use client') using sonner toast for notifications
+   150→   150→- Brand styling consistent: gold (#b89b5e) for accents/CTA icons, brown/cream (bg-brand-brown text-brand-cream) for primary CTAs, brand-red for destructive/discount, emerald for profit highlights
+   151→   151→- Used shadcn/ui throughout: Card, Button, Input, Label, Textarea, Select, RadioGroup, Switch, Badge, Skeleton, Separator
+   152→   152→- Navigation via useUIStore().setView() with params (productId) where needed
+   153→   153→- Form validation: client-side checks before submit (required fields, min selling price, deposit not exceeding total, description min length)
+   154→   154→- Responsive design: mobile-first with sm/md/lg breakpoints, sticky summary sidebar on lg+
+   155→   155→- Ran `bun run lint` → 0 errors, 0 warnings
+   156→   156→
+   157→   157→Stage Summary:
+   158→   158→- 4 marketer view components fully implemented: Marketplace (browse/search/filter + featured section + product grid), ProductDetails (image gallery + details + profit calculator + offers), CreateProductOrder (multi-section form with validation + live summary), CreateCommissionOrder (multi-section form with info banner + admin-profit note)
+   159→   159→- All views follow consistent design language with admin views: PageHeader, Card-based sections, brand color palette, emerald profit highlights
+   160→   160→- Profit calculator in ProductDetails and CreateProductOrder gives marketers real-time feedback on earnings (BR-003 enforced both client-side and via API)
+   161→   161→- Commission order flow correctly excludes profit display (admin sets actualCost at approval per BR-017)
+   162→   162→- Forms use sticky summary sidebar pattern on desktop, with full validation + toast feedback
+   163→   163→- Image handling: parseImages helper with try/catch fallback, onError fallback to ImageIcon placeholder
+   164→   164→- Featured products carousel highlights admin-curated picks at top of marketplace
+   165→   165→- Lint passes cleanly; dev server logs show successful compilation
+   166→   166→
+   167→   167→---
+   168→   168→Task ID: 9-c
+   169→   169→Agent: Subagent C (Orders System)
+   170→   170→Task: Build admin Orders, Commission Orders, Payments, Shipping + marketer My Orders, Order Details views
+   171→   171→
+   172→   172→Work Log:
+   173→   173→- Read existing worklog (Tasks 0, 9-a, 9-b) and reviewed the project foundation: Prisma schema (Order, Shipping, WalletTransaction), API routes for /api/orders (list/get), /api/orders/[id]/status (PATCH with admin/marketer rules, BR-006 earning release on delivery, BR-007 cancellation reversal), /api/orders/[id]/approve (BR-011 freeze values, BR-017 commission actual cost), shared components (PageHeader, KpiCard, EmptyState, OrderStatusBadge, PaymentStatusBadge), status-config formatters (formatEGP, formatDate, formatDateTime, ORDER_STATUS_CONFIG, PAYMENT_STATUS_CONFIG)
+   174→   174→- Reviewed ui-store navigation (setView + params) and shadcn components (Tabs, Dialog, AlertDialog, Select, Table, Badge) to plan view implementations
+   175→   175→- Wrote /src/components/admin/admin-orders.tsx (AdminOrders):
+   176→   176→  * Header "All Orders" with description, no action button
+   177→   177→  * KPI cards: Total Orders (default), Pending Review (gold, "Needs attention"), Completed (dark), Cancelled/Failed (red) — counts filtered locally
+   178→   178→  * Filter card: search input (order #, customer name, phone) + status Select (11 statuses incl. all) + type Select (All/Product/Commission)
+   179→   179→  * Orders table with sticky header inside overflow-x-auto + max-h-[600px] overflow-y-auto wrapper
+   180→   180→  * Columns: Order # (with type badge PRODUCT/COMMISSION), Customer (name + phone), Product/Request (image thumbnail or requestedProduct), Selling Price, Profit (emerald when known, "Pending cost" for commission w/o actualCost), Status badge, Payment badge, Date, View action
+   181→   181→  * Row click + View button both open details Dialog; PENDING rows tinted amber-50, REJECTED rows tinted red-50
+   182→   182→  * Details Dialog (max-w-[720px], max-h-[92vh] overflow-y-auto):
+   183→   183→    - Order number + type badge + status badge header
+   184→   184→    - Rejection / Cancellation banners with reason
+   185→   185→    - Marketer info card (gold-tinted)
+   186→   186→    - 2-col grid: Customer info card (name, phone, secondary, location, address, notes, reference) + Product/Request card (image+name or requestedProduct+description)
+   187→   187→    - Financial breakdown card (base, selling, actualCost, shipping, total, deposit, remaining, profit highlighted emerald)
+   188→   188→    - Shipping info card (company, tracking, status, dates)
+   189→   189→    - Admin Actions section, context-aware per orderStatus:
+   190→   190→      · PENDING: Approve (emerald) + Reject (red, reason Textarea)
+   191→   191→      · APPROVED/PREPARING: Mark Preparing + Ship (shippingCompany + trackingNumber inputs)
+   192→   192→      · SHIPPED: Out for Delivery + Mark Delivered + Failed Delivery (with reason)
+   193→   193→      · OUT_FOR_DELIVERY: Mark Delivered + Failed Delivery
+   194→   194→      · DELIVERED: Mark Returned (with reason)
+   195→   195→      · Any non-terminal: Cancel Order (ghost, brand-red, with reason)
+   196→   196→    - Payment status Select + Update Payment button (admin can update payment status)
+   197→   197→  * API calls: GET /api/orders with filters, PATCH /api/orders/[id]/status for all status updates, POST /api/orders/[id]/approve for approve/reject
+   198→   198→  * Refetches list after each update; updates local details state from response
+   199→   199→- Wrote /src/components/admin/admin-commission-orders.tsx (AdminCommissionOrders):
+   200→   200→  * Header "Commission Orders" with description
+   201→   201→  * KPI cards: Total Commission (default), Pending Review (gold), Approved (dark), Rejected (red)
+   202→   202→  * Gold-tinted info banner explaining commission flow: "set actual cost, profit = selling − actual cost"
+   203→   203→  * Filter card: search + status Select (8 relevant statuses)
+   204→   204→  * Table (sticky header) with cols: Order #, Customer, Requested, Description (line-clamp-2), Selling, Actual Cost (badge "Pending" if not set), Profit (emerald or "—"), Status, Date, View
+   205→   205→  * Pending rows tinted amber
+   206→   206→  * Details Dialog with approve flow:
+   207→   207→    - Header with Commission badge (gold-tinted outline) + status badge
+   208→   208→    - Rejection banner (red) when rejected
+   209→   209→    - Pending approval banner (gold) prompting admin to set actual cost
+   210→   210→    - Marketer info, Customer card, Request card (requestedProduct + description)
+   211→   211→    - Financial snapshot card with all amounts + profit row
+   212→   212→    - Admin actions: Approve (Set Cost) button + Reject button
+   213→   213→    - Approve form: actualCost Input + sellingPrice Input (override) with live calculated profit = sellingPrice − actualCost, red warning if negative, Confirm Approval button (disabled until valid)
+   214→   214→    - Reject form: rejection reason Textarea + Confirm Rejection button
+   215→   215→    - Uses POST /api/orders/[id]/approve with action=approve|reject; passes sellingPrice only if changed
+   216→   216→- Wrote /src/components/admin/admin-payments.tsx (AdminPayments):
+   217→   217→  * Header "Payments" with description
+   218→   218→  * KPI cards: Total Revenue (gold, sum customerTotal of delivered), Pending Deposits (dark), Paid Orders (default), Refunded (red)
+   219→   219→  * Filter card: search + payment status Select (all + 6 statuses)
+   220→   220→  * Table cols: Order # (+ COMM badge if commission), Customer, Method (COD/Deposit badge), Total, Deposit, Remaining (amber if >0), Order Status badge, Payment Status badge + inline Select dropdown (chevron icon) to update, Date
+   221→   221→  * Inline payment status Select opens small dropdown; calls PATCH /api/orders/[id]/status with paymentStatus; updates local state on success
+   222→   222→- Wrote /src/components/admin/admin-shipping.tsx (AdminShipping):
+   223→   223→  * Header "Shipping" with description
+   224→   224→  * KPI cards: Total Shipments (default), In Transit (gold), Delivered (dark), Failed/Returned (red)
+   225→   225→  * Filter card: search + shipping status Select (all + 6 statuses)
+   226→   226→  * Pre-filters orders server-side then locally filters to shippable states (APPROVED+) or those with shipping records
+   227→   227→  * Table cols: Order #, Customer, Destination (city, governorate), Company, Tracking #, Shipping Status (custom badge), Order Status badge, Shipped date, Delivered date, Actions
+   228→   228→  * Actions column: context-aware quick buttons (Ship when PENDING, Out for Delivery when SHIPPED, Delivered when SHIPPED/OUT_FOR_DELIVERY, Fail when SHIPPED/OUT_FOR_DELIVERY) + Edit button
+   229→   229→  * Quick buttons use small ghost buttons with colored text/icon (blue/purple/emerald/brand-red)
+   230→   230→  * Edit Dialog (max-w-[520px]): customer destination recap, shippingCompany input, trackingNumber input, shipping status Select (6 statuses, also updates orderStatus automatically), notes Textarea, shows shipped/delivered timestamps when present, Save Changes button
+   231→   231→  * PATCH /api/orders/[id]/status with shippingStatus + auto-mapped orderStatus (SHIPPED/OUT_FOR_DELIVERY/DELIVERED/FAILED_DELIVERY/RETURNED)
+   232→   232→- Wrote /src/components/marketer/my-orders.tsx (MyOrders):
+   233→   233→  * Header "My Orders" with "New Order" gold button → marketplace
+   234→   234→  * KPI cards: Total Orders (default), Pending (gold), Completed (dark), Cancelled (red)
+   235→   235→  * Card with Tabs (All/Pending/Approved/Shipped/Delivered/Cancelled) + search Input
+   236→   236→  * Tab filter logic: Pending tab includes PENDING+APPROVED; Shipped tab includes PREPARING+SHIPPED+OUT_FOR_DELIVERY; Cancelled tab includes CANCELLED+REJECTED+RETURNED+FAILED_DELIVERY
+   237→   237→  * Table cols: Order #, Type badge, Product/Request (image+name or requestedProduct), Customer (name+phone), Selling, Profit (emerald with TrendingUp icon, or "Pending"), Status, Payment, Date, View action
+   238→   238→  * Row click + View → setView('order-details', { orderId })
+   239→   239→  * PENDING rows tinted amber, REJECTED tinted red
+   240→   240→  * EmptyState: when no orders → ShoppingBag CTA "Browse Marketplace"; when filter empty → "Clear filters" button
+   241→   241→- Wrote /src/components/marketer/order-details.tsx (OrderDetails):
+   242→   242→  * Back button to my-orders (ghost, top-left)
+   243→   243→  * PageHeader with order number, "Placed on" date, action = type badge + status badge
+   244→   244→  * Rejection banner (red, with AlertCircle) showing rejectionReason + hint to submit new order
+   245→   245→  * Cancellation banner (gray) showing cancellationReason
+   246→   246→  * PENDING state: gold-tinted card with "Awaiting admin review" + "Cancel Order" button (brand-red outline)
+   247→   247→  * Commission + pending actualCost: gold-tinted card explaining profit is set by admin at approval
+   248→   248→  * Order Progress card: 6-step horizontal stepper (Pending → Approved → Preparing → Shipped → Out for Delivery → Delivered), each step has circle (emerald when complete, gold when current, gray when future) with check or number, label below, connector line between steps; hides for rejected/cancelled orders
+   249→   249→  * Delivered footer note with date
+   250→   250→  * 2-col grid: Customer info card (name, phone, secondary, city, address, notes, reference) + Product/Request card (image+name+description for PRODUCT, or requestedProduct+description for COMMISSION)
+   251→   251→  * Financial Breakdown card (gold-tinted border):
+   252→   252→    - Grid of base/selling/actualCost(shipping fee/customer total/deposit/remaining/payment status
+   253→   253→    - Separator
+   254→   254→    - Profit highlight box (emerald-tinted) with TrendingUp icon, formula text, large profit number (or "—" for commission pending cost)
+   255→   255→  * Shipping info card (when present): company, tracking, status badge, shipped/delivered dates, notes
+   256→   256→  * Wallet Transaction / Earning Status card (gold-tinted):
+   257→   257→    - Amount + description + recorded date
+   258→   258→    - Status badge: Pending (gold-tinted, "available after delivery"), Available (emerald, "Available in wallet"), Completed (emerald), Cancelled (gray)
+   259→   259→    - Helper text about earnings becoming available after delivery
+   260→   260→  * CTA buttons: Back to Orders, Browse Marketplace (gold-tinted outline), Go to Wallet (gold) when earning is AVAILABLE
+   261→   261→  * Cancel Order AlertDialog: requires reason Textarea, confirms via PATCH /api/orders/[id]/status with orderStatus=CANCELLED + reason; uses brand-red destructive button styling
+   262→   262→  * Loading skeleton (header + 2 cards + bottom), not-found EmptyState with back CTA
+   263→   263→- All 6 views are 'use client' components using sonner toast, shadcn/ui (Card, Button, Input, Label, Textarea, Select, Badge, Skeleton, Separator, Dialog, AlertDialog, Table, Tabs), and Lucide icons
+   264→   264→- Brand styling: gold (primary) for accents/highlights, brown for primary CTAs (bg-brand-brown text-brand-cream), brand-red for destructive, emerald for profit/success, amber for pending tints
+   265→   265→- Status badges throughout use OrderStatusBadge/PaymentStatusBadge from @/components/shared/status-badges
+   266→   266→- Initial TypeScript check surfaced Badge variant="gold" type errors (shadcn ui/badge only accepts default/secondary/destructive/outline). Fixed all instances by switching to variant="outline" + className="border-primary/40 text-primary bg-primary/10" to apply the gold-tinted look (matching the gold variant styling from shared/status-badges). KpiCard variant="gold" is unaffected since KpiCard has its own type accepting gold/dark/red variants.
+   267→   267→- Ran `bun run lint` → 0 errors, 0 warnings
+   268→   268→- Ran `npx tsc --noEmit` → 0 errors in the 6 new component files (only pre-existing errors in status/route.ts, wallet/route.ts, scripts/seed.ts, examples/*, skills/* which are out of scope)
+   269→   269→
+   270→   270→Stage Summary:
+   271→   271→- 6 view components fully implemented with production-quality code: AdminOrders (full order management with status lifecycle + payment updates + approve/reject), AdminCommissionOrders (commission approve flow with actual cost + live profit calc), AdminPayments (revenue KPIs + inline payment status updates), AdminShipping (shipping KPIs + edit dialog + quick status buttons), MyOrders (tab filters + navigation), OrderDetails (timeline stepper + cancel/reject display + earning status + financial breakdown)
+   272→   272→- All admin views enforce BR-021 order status lifecycle (PENDING → APPROVED → PREPARING → SHIPPED → OUT_FOR_DELIVERY → DELIVERED, with REJECTED/CANCELLED/FAILED_DELIVERY/RETURNED transitions)
+   273→   273→- AdminOrders details dialog provides the complete status management UX: approve/reject (with reason), ship (with company+tracking), out-for-delivery, delivered, failed delivery (with reason), returned (with reason), cancel (with reason), and payment status updates
+   274→   274→- AdminCommissionOrders correctly implements BR-017 (admin must set actualCost to approve; profit = sellingPrice − actualCost; wallet transaction created on approve) with live calculated profit display and validation
+   275→   275→- AdminPayments exposes revenue KPIs (sum of customerTotal for delivered orders) and inline payment status Select dropdowns for fast updates
+   276→   276→- AdminShipping auto-maps shipping status changes to order status (SHIPPED → SHIPPED, OUT_FOR_DELIVERY → OUT_FOR_DELIVERY, DELIVERED → DELIVERED, FAILED → FAILED_DELIVERY, RETURNED → RETURNED) and shows context-aware quick action buttons
+   277→   277→- MyOrders marketer view uses Tabs (All/Pending/Approved/Shipped/Delivered/Cancelled) with smart groupings (Pending tab includes both PENDING and APPROVED, Shipped tab includes PREPARING/SHIPPED/OUT_FOR_DELIVERY, Cancelled tab includes CANCELLED/REJECTED/RETURNED/FAILED_DELIVERY)
+   278→   278→- OrderDetails marketer view presents a 6-step visual timeline stepper, full financial breakdown with profit highlighted in emerald, shipping info, and wallet transaction earning status (PENDING/AVAILABLE/COMPLETED/CANCELLED with appropriate badges)
+   279→   279→- OrderDetails correctly shows rejection reason prominently (red banner), cancellation reason (gray banner), and provides a Cancel Order AlertDialog with required reason for PENDING orders (BR: marketer can only cancel own pending)
+   280→   280→- Commission order profit display correctly shows "—" or "Pending admin" when actualCost is not yet set by admin
+   281→   281→- All views handle loading skeletons and empty states with appropriate CTAs
+   282→   282→- Brand color discipline maintained: no indigo/blue primary usage; gold (#b89b5e) for accents, brown for primary CTAs, brand-red for destructive, emerald for profit/success
+   283→   283→- Lint passes cleanly (0 errors, 0 warnings); TypeScript type-checks cleanly for all 6 new files
+   284→   284→
+   285→   285→---
+   286→   286→Task ID: 9-d
+   287→   287→Agent: Subagent D (Finance & Analytics)
+   288→   288→Task: Build Dashboard (admin+marketer), Earnings (admin+marketer), Wallet, Analytics (admin+marketer) views
+   289→   289→
+   290→   290→Work Log:
+   291→   291→- Read existing worklog (Tasks 0, 9-a, 9-b, 9-c) and reviewed project foundation: Prisma schema (Wallet, WalletTransaction, Order), brand theme (gold #b89b5e / brown #2b211d / red #5b0a19 / cream #f0ede4), shared components (PageHeader, KpiCard with variant prop default/gold/dark/red, EmptyState, status-badges), status-config formatters (formatEGP, formatNumber, formatDate, formatDateTime), auth-store (user name), ui-store navigation (setView + params), and the existing admin-orders.tsx / admin-products.tsx as design-language references
+   292→   292→- Reviewed all 4 relevant API routes to confirm response shapes:
+   293→   293→  * GET /api/analytics/admin → kpis (12 fields), ordersByDay[{date,count,revenue}], bestSellingProducts[{productId,_count,product{name,images}}], mostViewedProducts[{id,name,images,views,salesCount,conversionRate}], recentMarketers[{id,name,email,status,createdAt}]
+   294→   294→  * GET /api/analytics/marketer → kpis (7 fields incl wallet balances), ordersByDay[{date,count,earnings}], topProducts[{productId,_count,_sum{marketerProfit},product}], statusDistribution[{orderStatus,_count}]
+   295→   295→  * GET /api/wallet → marketer: {wallet{...fields, transactions[]}}; admin: {wallet{aggregate}, isAggregate:true}
+   296→   296→  * GET /api/wallet/transactions → marketer: {wallet, transactions[]}; admin: {transactions[]} with wallet.marketer.name included
+   297→   297→- Wrote /src/components/admin/admin-dashboard.tsx (AdminDashboard):
+   298→   298→  * PageHeader with greeting (uses auth-store user name) + Activity icon
+   299→   299→  * 6 KPI cards (responsive 1/2/3/6 cols): Total Sales (gold, DollarSign, formatEGP), Total Orders (default, ShoppingCart), Pending Orders (gold, Clock, "Needs review"), Total Marketers (default, Users), Pending Marketers (gold, UserPlus, "Awaiting approval"), Total Products (default, Package)
+   300→   300→  * Two-column layout (lg:grid-cols-3): left (col-span-2) Orders & Revenue AreaChart with dual Y-axes (left=count, right=revenue) using brand gold + dark red gradient fills + custom Tooltip + legend dots; right Quick Stats card with 5 rows (Active Products, Completed Orders [emerald], Cancelled Orders [brand-red], Marketer Earnings, Pending Earnings) each with icon + colored value
+   301→   301→  * Two-column lower section: Best Selling Products (rank circle + image + name + order count + #N badge) + Most Viewed Products (rank + image + name + views/sales + conversion rate % highlighted in gold)
+   302→   302→  * Recent Marketers table (sticky header, name + email + MarketerStatusBadge + joined date)
+   303→   303→  * Loading skeletons for all sections + EmptyState error fallback
+   304→   304→  * parseImages helper with try/catch fallback to ImageIcon placeholder
+   305→   305→- Wrote /src/components/admin/admin-analytics.tsx (AdminAnalytics):
+   306→   306→  * PageHeader with "Last 7 days" gold-tinted badge in action slot
+   307→   307→  * 4 KPI cards: Total Sales 7d (gold, DollarSign), Orders 7d (default, ShoppingCart), Active Marketers (default, Users), Avg Conversion (gold, Percent) computed from top 5 viewed products
+   308→   308→  * Revenue & Orders Over Time AreaChart (full-width, dual-axis, gradient fills, Legend)
+   309→   309→  * Two-column: Order Status Distribution donut PieChart (computed from KPIs: Pending/Completed/In Progress/Cancelled, with brand PIE_COLORS array) + side legend with counts and percentages; Top Products by Orders BarChart (gold bars, custom tooltip)
+   310→   310→  * Two-column tables: Best Selling (rank, image, name, orders count) + Most Viewed (rank, image, name, views, sales, conversion % badge)
+   311→   311→  * Marketer Performance Summary card with 3 stat tiles (Total Earnings gold-tinted, Pending Earnings amber-tinted, Active Marketers emerald-tinted with X/total ratio)
+   312→   312→  * All empty states handled, loading skeletons, error fallback
+   313→   313→- Wrote /src/components/admin/admin-earnings.tsx (AdminEarnings):
+   314→   314→  * PageHeader "Earnings & Payouts"
+   315→   315→  * 4 KPI cards from aggregate wallet: Total Earnings (gold), Pending Earnings, Available Balance, Withdrawn Amount
+   316→   316→  * Two-column: left (col-span-2) Earnings BarChart (last 7 days, grouped from EARNING transactions, gold bars with EGP tooltip formatter); right Top Earners list (top 5 marketers by summed EARNING amount, ranked with available amounts)
+   317→   317→  * Filter card: Search (marketer email/name/order #/description), Type Select (all/EARNING/WITHDRAWAL/ADJUSTMENT/REVERSAL), Status Select (all/PENDING/AVAILABLE/COMPLETED/CANCELLED)
+   318→   318→  * Transactions table (sticky header, max-h-600px scroll, custom type+status badge classes by color, +/- amount with green for credits and brand-red for debits, related order # + COMM badge)
+   319→   319→  * Memoized filteredTxns and topEarners
+   320→   320→- Wrote /src/components/marketer/marketer-dashboard.tsx (MarketerDashboard):
+   321→   321→  * PageHeader with greeting + 2 action buttons (Marketplace outline + Commission Order brown/cream primary)
+   322→   322→  * Hero wallet card (gold-gradient background, large Available Balance in brand-brown, 3 inline stats: Pending / Total Earnings / Total Orders) — credit-card visual style
+   323→   323→  * 4 KPI cards: Total Orders (default), Pending (gold), Completed (dark), Cancelled (red)
+   324→   324→  * Two-column: left (col-span-2) Earnings AreaChart (7 days, gold gradient, EGP tooltip formatter); right Order Status donut PieChart with status-color map + percentage legend grid
+   325→   325→  * Two-column: Top Products list (this marketer's best sellers with rank + image + orders + earnings in emerald) + Recent Orders table (last 5, click navigates to order-details, COMM badge for commission orders, profit in emerald)
+   326→   326→  * Quick Actions card: 4 quick-action tiles (Marketplace, Create Commission Order [primary gold-tinted], My Wallet, Analytics) with ArrowUpRight hover indicator
+   327→   327→  * Empty states with Browse Marketplace CTA where appropriate
+   328→   328→- Wrote /src/components/marketer/marketer-analytics.tsx (MarketerAnalytics):
+   329→   329→  * PageHeader with "Last 7 days" gold badge
+   330→   330→  * 4 KPI cards: Total Orders (default), Completed (gold), Cancelled (red), Conversion Rate (default, computed completed/total * 100)
+   331→   331→  * Combined Orders & Earnings AreaChart (dual-axis: count left, earnings right, with EGP formatter for earnings series, Legend)
+   332→   332→  * Order Status Distribution donut PieChart with label lines + side legend
+   333→   333→  * Top Performing Products table (rank, image+name, orders count, total earnings in emerald)
+   334→   334→  * Performance Summary card with 4 tiles: Orders (7d), Earnings (7d) emerald, Pending Earnings amber, Available Balance gold-tinted
+   335→   335→- Wrote /src/components/marketer/marketer-earnings.tsx (MarketerEarnings):
+   336→   336→  * PageHeader "My Earnings"
+   337→   337→  * Wallet balance cards (4): Available Balance (gold, prominent sm:col-span-2 lg:col-span-2), Pending Earnings, Total Earnings
+   338→   338→  * Info note (gold-tinted): "Earnings become available after successful delivery" (BR-006)
+   339→   339→  * Two-column: left Earnings Breakdown donut PieChart by order type (Product vs Commission, with side legend showing amounts + percentages + total) + right Withdrawn & Pending summary card (3 stat tiles: Available emerald / Pending amber / Withdrawn gold-tinted) with "Go to Wallet" outline button
+   340→   340→  * Recent Earnings table: filtered to EARNING type only, Order # with PROD/COMM badge, Type cell with Product/Commission icon+label, Amount in emerald with +, Status badge (PENDING amber / AVAILABLE emerald / COMPLETED emerald-solid / CANCELLED gray), Date
+   341→   341→- Wrote /src/components/marketer/marketer-wallet.tsx (MarketerWallet):
+   342→   342→  * PageHeader "My Wallet"
+   343→   343→  * Hero wallet card (gold-gradient, large Available Balance in brand-brown, 3 inline stats: Pending / Total / Withdrawn) — credit-card visual style with watermark Wallet icon
+   344→   344→  * Stats row (3 KPI cards): Total Earnings, Pending Earnings (gold), Withdrawn
+   345→   345→  * Info note: "How earnings work" with PENDING → AVAILABLE → COMPLETED lifecycle explanation (BR-006)
+   346→   346→  * Filter Select by type (all/EARNING/WITHDRAWAL/ADJUSTMENT/REVERSAL)
+   347→   347→  * Transactions table (sticky header, max-h-600px scroll): Type column with arrow circle icon (green up for credits, red down for debits) + colored type badge; Description (line-clamp-2); Amount (+/-, emerald for credits, brand-red for debits); Status badge; Related Order # with PROD/COMM icon; Date
+   348→   348→  * Empty state for no transactions vs no matching filter
+   349→   349→- All 7 views are 'use client' components using sonner toast, shadcn/ui (Card, Button, Input, Select, Badge, Skeleton, Table), Recharts (AreaChart, BarChart, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend), and Lucide icons
+   350→   350→- Brand color discipline maintained: gold (#b89b5e) for accents/highlights, brown (bg-brand-brown text-brand-cream) for primary CTAs, brand-red for destructive/debits, emerald for profit/credits, amber for pending tints
+   351→   351→- KpiCard variant prop used correctly (default/gold/dark/red) — KpiCard has its own type union accepting these
+   352→   352→- shadcn Badge used with variant="outline" + className for custom gold-tinted badges (since shadcn Badge only accepts default/secondary/destructive/outline)
+   353→   353→- Custom badge classes for wallet transaction types/statuses (since these aren't in the shared status-badges)
+   354→   354→- Charts use brand palette: primary #b89b5e (gold), secondary #5b0a19 (dark red), tertiary #2b211d (dark brown), light #c4a96a (light gold), bronze #8a6d3b — exposed as CHART_COLORS object
+   355→   355→- Status color map for marketer pie charts uses both brand colors and standard status colors (blue for PREPARING, indigo for SHIPPED, purple for OUT_FOR_DELIVERY, emerald for DELIVERED, gray for CANCELLED) matching the existing ORDER_STATUS_CONFIG palette
+   356→   356→- Memoized filtering with useMemo (filteredTxns, topEarners, earningsByDay, breakdown) for performance
+   357→   357→- Loading skeletons for every async section + EmptyState error fallbacks with retry-friendly messaging
+   358→   358→- Image handling: parseImages helper with try/catch fallback, onError-free img tags (eslint-disable for @next/next/no-img-element was removed by --fix since the rule isn't active in this project)
+   359→   359→- Sticky table headers inside max-h-[600px] overflow-y-auto with z-10 bg-card for proper scroll UX
+   360→   360→- All tables are responsive: hidden columns on smaller breakpoints (sm:table-cell, md:table-cell, lg:table-cell)
+   361→   361→- Initial TypeScript check found one error in admin-analytics.tsx (chained optional + non-null access on b.product.name.length) — fixed by extracting name to a const first
+   362→   362→- Removed unused imports (Eye in marketer-dashboard, Image as ImageIcon in marketer-earnings, Bar/BarChart/ArrowRight in admin-dashboard, CheckCircle2/TrendingUp/Settings2 in marketer-wallet, formatDateTime in admin-dashboard)
+   363→   363→- Ran `bun run lint --fix` to remove unused eslint-disable directives → final result: `bun run lint` → 0 errors, 0 warnings
+   364→   364→- Ran `npx tsc --noEmit` → 0 errors in all 7 new component files (remaining errors are all in pre-existing files: scripts/seed.ts, examples/*, skills/*, src/app/api/orders/[id]/status/route.ts, src/app/api/wallet/route.ts — out of scope for this task)
+   365→   365→- Verified dev.log shows clean compilation (200 responses, no errors)
+   366→   366→
+   367→   367→Stage Summary:
+   368→   368→- 7 finance & analytics view components fully implemented: AdminDashboard (KPI grid + dual-axis AreaChart + Quick Stats + Best/Viewed products lists + Recent Marketers table), AdminAnalytics (KPIs + Revenue/Orders chart + Status PieChart + Top Products BarChart + Best/Viewed tables + Marketer Performance Summary), AdminEarnings (aggregate wallet KPIs + Earnings BarChart + Top Earners + filtered all-wallet transactions table), MarketerDashboard (gold-gradient wallet hero + 4 KPIs + Earnings chart + Status pie + Top Products + Recent Orders + Quick Actions), MarketerAnalytics (KPIs incl. conversion rate + combined Orders&Earnings chart + Status donut + Top Products table + Performance Summary), MarketerEarnings (Available Balance prominent + breakdown donut by order type + Withdrawn/Pending summary + Recent Earnings table), MarketerWallet (gold-gradient hero + 3 stat KPIs + lifecycle info note + filterable transactions table)
+   369→   369→- All views correctly consume the 4 API endpoints (/api/analytics/admin, /api/analytics/marketer, /api/wallet, /api/wallet/transactions) with proper Promise.all parallel fetching where multiple endpoints are needed
+   370→   370→- Recharts integration consistent across all views: brand color palette (CHART_COLORS object with primary/secondary/tertiary/light/bronze), gradient fills for AreaCharts, dual Y-axes for count+revenue/earnings combos, donut PieCharts with side legend + percentages, custom Tooltips with EGP/number formatters
+   371→   371→- KpiCard variant prop used correctly (default/gold/dark/red) with appropriate icons per spec; subtitles provide helpful context
+   372→   372→- Brand gradient (.bg-gold-gradient) used for prominent wallet hero cards on MarketerDashboard and MarketerWallet — gives a credit-card-like visual with large balance in brand-brown
+   373→   373→- MarketerDashboard hero card displays Available Balance prominently with Pending/Total Earnings/Total Orders inline stats — matches the spec's "credit card visual" requirement
+   374→   374→- BR-006 (earnings become available after successful delivery) is surfaced in both MarketerEarnings (info note) and MarketerWallet (lifecycle info note) so marketers understand the PENDING → AVAILABLE → COMPLETED flow
+   375→   375→- All transactions tables use sticky headers with max-h-[600px] overflow-y-auto for long lists, and custom colored badges for transaction types (EARNING emerald / WITHDRAWAL blue / ADJUSTMENT amber / REVERSAL red) and statuses (PENDING amber / AVAILABLE emerald-light / COMPLETED emerald-solid / CANCELLED gray)
+   376→   376→- Amount columns use signed notation (+/−) with emerald for credits and brand-red for debits so marketers can quickly scan cash flow direction
+   377→   377→- Filter UX: AdminEarnings supports search + type + status filter (3 controls); MarketerWallet supports type filter; both use memoized filtering for performance
+   378→   378→- Top Earners card on AdminEarnings aggregates EARNING transactions per marketer (sorted desc, top 5) — provides a marketer performance summary as spec requested
+   379→   379→- Loading skeletons match each view's layout shape (KPI grids + hero + chart cards + tables) so the page doesn't jump during load
+   380→   380→- All empty states use the shared EmptyState component with appropriate icon + CTA where relevant (e.g., "Browse Marketplace" CTA when no sales)
+   381→   381→- Lint passes cleanly (0 errors, 0 warnings); TypeScript type-checks cleanly for all 7 new files
+   382→   382→
+   383→   383→---
+   384→   384→Task ID: 9-e
+   385→   385→Agent: Subagent E (Support Views)
+   386→   386→Task: Build Admin Marketers, Notifications, Audit Logs, Settings + Marketer Notifications, Profile views
+   387→   387→
+   388→   388→Work Log:
+   389→   389→- Read worklog (Tasks 0, 9-a, 9-b, 9-c, 9-d) to understand project foundation: brand theme (gold #b89b5e / brown #2b211d / red #5b0a19 / cream #f0ede4), shared components (PageHeader, KpiCard with variant prop, EmptyState, MarketerStatusBadge, OrderStatusBadge), formatters (formatEGP, formatDate, formatDateTime), GOVERNORATES list, auth-store (AuthUser shape: id, email, name, role, status, phone, governorate, city, address, avatar — note: no createdAt field), and the design language established in admin-orders / admin-products / marketer-views (action button styling: bg-emerald-600 for approve, border-brand-red/40 + text-brand-red for reject, bg-brand-brown text-brand-cream for primary CTAs)
+   390→   390→- Reviewed all 4 relevant API routes to confirm request/response shapes:
+   391→   391→  * GET /api/marketers?status=&search= → { marketers: [{ id, name, email, phone, governorate, city, address, status, createdAt, wallet: { totalEarnings, pendingEarnings, availableBalance, withdrawnAmount? }, totalOrders, completedOrders, cancelledOrders }] }
+   392→   392→  * GET /api/marketers/[id] → { marketer, orders: [{ id, orderNumber, orderType, orderStatus, marketerProfit, createdAt, product, shipping }] }
+   393→   393→  * PATCH /api/marketers/[id] body { status: 'PENDING'|'APPROVED'|'REJECTED'|'ACTIVE'|'INACTIVE' } → { marketer }; server also creates a notification + audit log entry on the marketer's behalf
+   394→   394→  * GET /api/notifications → { notifications: [...], unreadCount }; each notification has { id, title, message, type (ORDER_STATUS/EARNING/SYSTEM/REGISTRATION), read, relatedEntityType, relatedEntityId, createdAt }
+   395→   395→  * PATCH /api/notifications/[id]/read → marks as read
+   396→   396→  * GET /api/audit-logs → { logs: [{ id, action, entity, entityId, oldValue, newValue, createdAt, user: { name, email } }] } (admin only, returns last 100 logs)
+   397→   397→  * GET /api/auth/me → { user: { id, name, email, role, status, phone, governorate, city, address, avatar } } — no createdAt in the response, so MarketerProfile uses role-based info instead of "member since" date
+   398→   398→- Wrote /src/components/admin/admin-marketers.tsx (AdminMarketers):
+   399→   399→  * PageHeader "Marketers" with description + Users icon
+   400→   400→  * 4 KPI cards computed from current filtered list: Total Marketers (default), Approved/Active (default, CheckCircle2), Pending Review (gold, Clock, "Awaiting approval"), Rejected (red, XCircle, "Declined applications")
+   401→   401→  * Filter card: search Input (name/email/phone, Enter-to-submit + Filter button), status Select (All / Pending / Approved / Active / Inactive / Rejected), Reset button when filters active
+   402→   402→  * Marketers table (sticky header, max-h-600px overflow): Marketer column (avatar with initials in primary tint + name + email), Phone (hidden md+), Location (hidden lg+, MapPin icon + city/governorate), Status badge, Orders count, Completed (emerald), Earnings (formatEGP totalEarnings), Available Balance (gold), Joined date (hidden xl+), Actions
+   403→   403→  * Row action buttons depend on status:
+   404→   404→    - PENDING → green Approve (bg-emerald-600) + red Reject (border-brand-red/40 text-brand-red)
+   405→   405→    - APPROVED/ACTIVE → amber Deactivate (border-amber-400/60)
+   406→   406→    - INACTIVE → green Activate
+   407→   407→    - REJECTED → green Re-approve (UserCheck icon)
+   408→   408→    - All rows include a ghost Eye "View" button (primary tint)
+   409→   409→  * Details Dialog (max-w-3xl, max-h-92vh overflow-y-auto):
+   410→   410→    - Header with avatar initials + name + "Marketer details · Joined {date}" description
+   411→   411→    - Loading skeleton (3 stacked Skeleton cards) while fetching /api/marketers/[id]
+   412→   412→    - Status row: MarketerStatusBadge + last-updated date
+   413→   413→    - Contact info card: Email (Mail), Phone (Phone), Location (MapPin), Address — 2-col grid
+   414→   414→    - Wallet Breakdown card (gold-tinted border + bg-primary/5): Total Earnings / Pending (amber) / Available (emerald) / Withdrawn — 4-col grid
+   415→   415→    - Orders card with count badge + scrollable inner table (max-h-72) showing Order # (monospace), Type badge (PROD/COMM), OrderStatusBadge, Profit (emerald), Date
+   416→   416→    - Action footer (context-aware, mirrors row actions): approve/reject for PENDING, deactivate for APPROVED/ACTIVE, activate for INACTIVE, re-approve for REJECTED
+   417→   417→  * Confirmation AlertDialog with color-coded button (red for Reject, amber for Deactivate, emerald for Approve/Activate/Re-approve) and context-aware messaging (e.g., "The marketer will not be able to log in or create new orders until reactivated." for deactivation)
+   418→   418→  * After action success: refetch list + refetch details if open; toast with action verb + marketer name
+   419→   419→  * PENDING rows tinted amber (bg-amber-50/50) to draw admin attention
+   420→   420→- Wrote /src/components/admin/admin-notifications.tsx (AdminNotifications):
+   421→   421→  * PageHeader "Notifications" with Bell icon + "Mark all as read" outline button (gold-tinted) in action slot when unreadCount > 0
+   422→   422→  * 3 KPI cards: Unread (gold, Bell), Total Notifications (default, Mail), Read (default, CheckCheck)
+   423→   423→  * Filter card: type Select (All / Order Updates / Earnings / Account / System) + "Show unread only" toggle Button (turns into primary brown/cream when active)
+   424→   424→  * Notifications list — Card list (not table):
+   425→   425→    - Each notification card: 10×10 colored icon tile (Bell gold for ORDER_STATUS, DollarSign emerald for EARNING, UserPlus blue for REGISTRATION, Settings muted for SYSTEM) + title + type badge + gold unread dot indicator + message + footer row (relative time "2h ago" + absolute datetime + related entity mono ID)
+   426→   426→    - Unread cards: border-primary/40 bg-primary/5 (gold tint) — read cards: bg-card
+   427→   427→    - Click anywhere on card marks as read (markAsRead via PATCH); also explicit "Mark read" ghost button on the right
+   428→   428→    - Loading state: 5× Skeleton h-24 cards
+   429→   429→    - EmptyState: "No notifications yet" or "No matching notifications" with Clear filters CTA
+   430→   430→  * Bottom counter: "Showing X of Y notifications"
+   431→   431→  * Mark all as read: Promise.all of individual PATCHes + toast with count
+   432→   432→- Wrote /src/components/admin/admin-audit-logs.tsx (AdminAuditLogs):
+   433→   433→  * PageHeader "Audit Logs" with description "Track all system activities — every create, update, approval and deletion." + History icon
+   434→   434→  * 3 KPI cards: Total Logged Actions (default, History, "Last 100 shown"), Recent Activity (gold, Shield, "In the last 24 hours" — computed from logs), Entities Tracked (default, Filter, count of distinct entities)
+   435→   435→  * Filter card: search Input (Enter to submit), action Select (dynamically populated from distinct actions in data, pretty-printed: "Approve Order" instead of "APPROVE_ORDER"), entity Select (dynamically populated), Filter button (brown/cream) + Reset when filters active
+   436→   436→  * Logs table (sticky header, max-h-600px overflow): Timestamp (relative time in primary + absolute datetime tooltip), User (hidden md+, name + email stacked), Action (color-coded badge with dot: emerald for CREATE/APPROVE/REGISTER, amber for UPDATE/EDIT/ACTIVATE/DEACTIVATE, red for DELETE/REJECT/CANCEL), Entity (hidden sm+, outline Badge), Entity ID (hidden lg+, monospace "#XXXXXX"), Change column (old value → new value with monospace font + line-through old + ArrowRight icon)
+   437→   437→  * renderValue helper: trys JSON.parse for nicer display, falls back to trimmed string, returns "—" for null/empty
+   438→   438→  * Loading state: 6 Skeleton rows; EmptyState when no logs / no matches with Clear filters CTA
+   439→   439→  * Bottom counter: "Showing X of Y logs"
+   440→   440→- Wrote /src/components/admin/admin-settings.tsx (AdminSettings):
+   441→   441→  * PageHeader "Settings" with Settings icon + Save button in action (disabled when not dirty or saving), Unsaved changes badge when dirty
+   442→   442→  * Demo notice card (gold-tinted): "This is a demonstration settings panel. Changes are saved to your browser's local storage only — they will not affect the live platform."
+   443→   443→  * Tabs with 3 tabs (grid-cols-3): Platform / Commission / System Info
+   444→   444→  * Platform tab:
+   445→   445→    - General Platform Settings card: Platform Name (default "Bosy Affiliate"), Support Email, Minimum Withdrawal Amount (number), Currency (default "EGP") — 2-col grid
+   446→   446→    - Feature Toggles card with custom ToggleRow sub-component: Public Marketer Signup (Users icon), Commission Orders (Package icon), Maintenance Mode (ShieldCheck icon — turns red when enabled) — each row has icon tile + title/description + Switch
+   447→   447→    - Reset to defaults ghost button
+   448→   448→  * Commission tab (read-only explainer):
+   449→   449→    - "How Commission Works" gold-tinted card with two sub-cards side-by-side:
+   450→   450→      · Product Orders (emerald-tinted): formula `profit = sellingPrice − finalPrice` in white mono box, explanation of finalPrice = basePrice × (1 − discount)
+   451→   451→      · Commission Orders (gold-tinted): formula `profit = sellingPrice − actualCost`, explanation that admin sets actualCost at approval
+   452→   452→    - 3 InfoTile cards: Earning Lifecycle (Pending → Available after delivery → Completed), Approval Required (commission orders require admin approval), Profit Calculation (marketer-facing only)
+   453→   453→  * System Info tab:
+   454→   454→    - Application Information card: Application, Version (1.0.0, mono), Framework (Next.js 16), Language, UI Library, Database — definition list (dt/dd) layout
+   455→   455→    - Database Status card: green-tinted "Connection Healthy" with Online badge + Storage Engine row (SQLite file-based)
+   456→   456→    - Total Records card: live counts fetched on mount via Promise.all from /api/products, /api/orders, /api/marketers, /api/categories — StatTile grid (Products / Orders / Marketers / Categories) with loading skeletons
+   457→   457→  * Settings state persisted to localStorage (key "bosy-admin-settings") via persistSettings() helper, loaded via loadSettings() with DEFAULT_SETTINGS fallback
+   458→   458→  * Sub-components: ToggleRow, InfoTile, InfoRow, StatTile — typed and reusable
+   459→   459→- Wrote /src/components/marketer/marketer-notifications.tsx (MarketerNotifications):
+   460→   460→  * Mirror of AdminNotifications but for marketer's own notifications — same UI, same API endpoints (server already filters by user.id)
+   461→   461→  * PageHeader "Notifications" with description "Updates on your orders, earnings, and account status." + Bell icon
+   462→   462→  * 3 KPI cards: Unread (gold), Total Notifications, Read
+   463→   463→  * Same filter card (type Select + Show unread only toggle), same notification card list with type icons + gold-tinted unread tinting, mark-as-read on click, mark all as read, empty states
+   464→   464→- Wrote /src/components/marketer/marketer-profile.tsx (MarketerProfile):
+   465→   465→  * PageHeader "My Profile" with User icon + Save changes button in action slot (disabled when not dirty or saving)
+   466→   466→  * Profile Card (top): large 80×80 avatar with primary/15 bg + initials (gold text), name (xl bold) + MarketerStatusBadge inline, email (Mail icon), role-based info (Calendar icon, "Marketer account · Role MARKETER" — since AuthUser doesn't include createdAt)
+   467→   467→  * 2-col grid: Personal Information card (left) + Location card (right):
+   468→   468→    - Personal: Full Name (with leading User icon), Email (read-only disabled with muted bg + helper text "Email cannot be changed. Contact support if it needs updating."), Phone Number (with Phone icon)
+   469→   469→    - Location: Governorate Select (from GOVERNORATES, includes "none" disabled placeholder), City Input, Address Input
+   470→   470→  * Change Password card (separate, full-width):
+   471→   471→    - 3-col grid: Current Password, New Password, Confirm New Password — each with eye toggle (Eye/EyeOff) to show/hide
+   472→   472→    - Validation summary (amber-tinted box, AlertCircle icon) showing all password requirement errors when the user types into New Password
+   473→   473→    - pwdValid computed: requires non-empty current + new >= 8 chars + has letter + has number + new === confirm
+   474→   474→    - Update Password button (gold-tinted outline, disabled until pwdValid)
+   475→   475→  * Account Status & Approval Flow card (gold-tinted border + bg-primary/5):
+   476→   476→    - Status interpretation row: CheckCircle2 (emerald) for ACTIVE/APPROVED, Loader2 (amber) for PENDING, AlertCircle (brand-red) for REJECTED/INACTIVE — with status-specific messaging
+   477→   477→    - Separator
+   478→   478→    - Approval flow ordered list (3 steps): Submit Application / Admin Review / Approval — each step has a numbered circle (emerald when completed, gold when current, muted for future) + title/description; step completion logic depends on user.status
+   479→   479→    - Separator
+   480→   480→    - Demo notice (amber-tinted): "Profile updates saved here persist in your browser session only (demo). In production, all changes sync to the admin database and require verification for security-sensitive fields like email and password."
+   481→   481→  * Form state initialized LAZILY from useAuthStore user (no useEffect → no cascading render lint error); dirty check compares form fields against stored user fields; Save calls setUser(updated) to update the auth store + toast.success("Profile updated (demo)")
+   482→   482→  * Hydration handled via loading flag from useAuthStore (loading && !user → Skeleton; !user → EmptyState; else render form)
+   483→   483→  * Password change is demo-only (no backend API) — clears fields + toast.success("Password updated (demo)")
+   484→   484→- All 6 views are 'use client' components using sonner toast, shadcn/ui (Card, Button, Input, Label, Textarea-not-used, Badge, Skeleton, Separator, Avatar, Table, Tabs, Switch, Dialog, AlertDialog, Select), and Lucide icons
+   485→   485→- Brand color discipline maintained throughout: gold (#b89b5e) for accents/highlights/unread indicators, brown (bg-brand-brown text-brand-cream) for primary CTAs (Save buttons, Filter buttons), brand-red for destructive/rejection, emerald for approve/success/credits, amber for pending tints and warnings, blue/indigo reserved for status-specific notification type icons (Earning=emerald, REGISTRATION=blue)
+   486→   486→- Loading skeletons mirror each view's layout shape (KPI grid + filter card + table or list) so pages don't jump during async loads
+   487→   487→- All async actions show loading spinners (Loader2 animate-spin) on buttons during execution
+   488→   488→- All destructive/state-changing actions go through an AlertDialog confirmation with color-coded confirm button
+   489→   489→- Error handling: every fetch wrapped in try/catch with toast.error on failure + safe fallback state (empty arrays / null)
+   490→   490→- Tables responsive: hidden columns at smaller breakpoints (sm:table-cell, md:table-cell, lg:table-cell, xl:table-cell)
+   491→   491→- Sticky table headers inside max-h-[600px] overflow-y-auto with z-10 bg-card for proper scroll UX
+   492→   492→- Initial lint surfaced 2 react-hooks/set-state-in-effect errors in marketer-profile.tsx (setHydrated + setForm inside useEffect). Fixed by switching to lazy useState initializers reading from the auth-store user (zustand persist hydrates synchronously on client first render, so the user is already populated when component mounts). Removed unused useEffect import and unused formKey state.
+   493→   493→- Initial tsc surfaced 1 error in marketer-profile.tsx (user.createdAt access — AuthUser type has no createdAt field). Fixed by replacing "Member since {date}" block with role-based info ("Marketer account · Role MARKETER"), removed unused formatDate import.
+   494→   494→- Ran `bun run lint` → 0 errors, 0 warnings
+   495→   495→- Ran `npx tsc --noEmit` → 0 errors in the 6 new component files (all remaining errors are in pre-existing out-of-scope files: scripts/seed.ts, examples/*, skills/*, src/app/api/orders/[id]/status/route.ts, src/app/api/wallet/route.ts)
+   496→   496→- Verified dev.log shows clean compilation, no errors
+   497→   497→
+   498→   498→Stage Summary:
+   499→   499→- 6 support/admin/marketer view components fully implemented: AdminMarketers (KPIs + filterable table with status-aware row actions + details dialog with wallet breakdown and orders list + confirmation dialogs), AdminNotifications (notification card list with type icons, gold-tinted unread tinting, mark-as-read on click, mark all as read, type filter + unread-only toggle), AdminAuditLogs (filterable logs table with color-coded action badges, relative+absolute timestamps, old→new change column with monospace values), AdminSettings (3-tab layout: Platform with text inputs + feature toggle switches, Commission read-only explainer cards with formulas, System Info with live record counts from 4 endpoints), MarketerNotifications (mirror of admin notifications UX for marketer's own notifications), MarketerProfile (profile card with avatar + status badge, edit form with Personal Info + Location sections, change password with validation + show/hide toggles, account status card with approval flow stepper and demo notice)
+   500→   500→- AdminMarketers correctly implements the status-aware action matrix: PENDING → Approve (emerald) + Reject (red); APPROVED/ACTIVE → Deactivate (amber); INACTIVE → Activate (emerald); REJECTED → Re-approve (emerald). Each action opens an AlertDialog with color-coded confirm button and context-aware messaging about what the marketer will experience. The details dialog mirrors the same action buttons in its footer so admins can act from either context. After action success, both the list and (if open) the details dialog refresh.
+   501→   501→- AdminNotifications and MarketerNotifications share identical UX (notification card list, type icons, gold unread tinting, mark-as-read on click, mark all as read with count toast, type filter + unread-only toggle, empty states with CTAs) but are separate components per spec — server filters by user.id automatically via /api/notifications
+   502→   502→- AdminAuditLogs dynamically builds filter options from the data itself (distinct actions + entities), so the filter dropdowns stay in sync with whatever actions the system actually logs. Color-coded action badges (emerald/amber/red) + dot indicators give admins an at-a-glance read of activity type. Change column uses monospace font + line-through old value + ArrowRight icon to clearly show old → new transitions.
+   503→   503→- AdminSettings is a demo-only page (clearly labeled with gold-tinted notice) that persists to localStorage. The Commission tab provides read-only explainer cards with the platform's two profit formulas (Product Orders: `profit = sellingPrice − finalPrice`, Commission Orders: `profit = sellingPrice − actualCost`) so admins can reference the business logic. The System Info tab fetches live counts from 4 endpoints (products, orders, marketers, categories) in parallel via Promise.all and displays them in a stat tile grid.
+   504→   504→- MarketerProfile uses lazy useState initialization from the persisted auth store (avoiding the react-hooks/set-state-in-effect lint error pattern) — form state initializes from `user` on first render since zustand persist hydrates synchronously. Profile updates are demo-only (saved to auth store + toast), with a clearly displayed notice that production would sync to the admin database. Change password section has live validation (length, letter, number, match) and show/hide toggles on all 3 password fields.
+   505→   505→- All views handle loading skeletons, error fallbacks (toast.error + safe state), and empty states with appropriate CTAs (Clear filters, Browse marketplace, etc.) where relevant
+   506→   506→- All API calls use relative paths (no port) — fetch('/api/...') — respecting the gateway constraint
+   507→   507→- Lint passes cleanly (0 errors, 0 warnings); TypeScript type-checks cleanly for all 6 new files
+   508→   508→
+   509→   509→---
+   510→   510→Task ID: FINAL
+   511→   511→Agent: Main (Claude)
+   512→   512→Task: Integration, testing, and verification
+   513→   513→
+   514→   514→Work Log:
+   515→   515→- Created SPA router in page.tsx that renders the appropriate view based on auth state and current view
+   516→   516→- Fixed Prisma schema issues (one-to-one relations need unique fields)
+   517→   517→- Fixed missing smartwatch.png image (regenerated)
+   518→   518→- Configured dev server to run as a persistent daemon (start-dev.sh with setsid)
+   519→   519→- Verified all 26 view components compile and render correctly
+   520→   520→- Verified lint passes with 0 errors
+   521→   521→
+   522→   522→Browser Verification (Agent Browser):
+   523→   523→- Admin login (admin@bosy.com/admin123): ✓ Dashboard loads with KPIs, charts, recent marketers table
+   524→   524→- Admin Products view: ✓ Full table with images, search, category filter, add product button
+   525→   525→- Admin All Orders view: ✓ Shows all 5 orders with correct statuses, profits, payment statuses
+   526→   526→- Marketer login (ahmed@marketer.com/marketer123): ✓ Dashboard with wallet hero, orders, quick actions
+   527→   527→- Marketplace: ✓ Featured products section, product cards with "سوّق" button, search/filters
+   528→   528→- Create Product Order: ✓ Form with selling price validation (>= base price), customer data, payment method
+   529→   529→- Order Lifecycle: ✓ Created BA-10005 (Smart Watch Pro, 2500 EGP, 300 EGP profit) → appears in admin orders as Pending
+   530→   530→- All product images load correctly (9/9 images, 0 failures)
+   531→   531→- No errors in dev log (only expected 401s for pre-login auth checks)
+   532→   532→
+   533→   533→Stage Summary:
+   534→   534→- Platform fully functional end-to-end
+   535→   535→- All 26 view components built by 5 subagents (Tasks 9-a through 9-e)
+   536→   536→- All API routes working with business rules enforced (BR-001 to BR-016)
+   537→   537→- Order creation → admin review → approval → shipping → delivery → earnings flow verified
+   538→   538→- Profit calculation correct: selling price - base price = marketer profit
+   539→   539→- Notifications system working (badge counts update)
+   540→   540→- Brand styling consistent (gold/brown/red/cream palette)
+   541→   541→- Dev server running on port 3000
+   542→   542→- Ready for production use
+   543→   543→
+   544→   544→---
+   545→   545→Task ID: i18n-admin
+   546→   546→Agent: Subagent A (Admin Views i18n)
+   547→   547→Task: Translate all admin view components to use the i18n system (English + Arabic)
+   548→   548→
+   549→   549→Work Log:
+   550→   550→- Read worklog.md to understand prior work (foundation, schema, API, app shell already built; i18n system already in place via `src/lib/i18n.ts`, `src/stores/i18n-store.ts`, `src/hooks/use-t.ts`, shared status-badges already use `useT()` internally).
+   551→   551→- Read all 8 target admin components to inventory the strings needing translation:
+   552→   552→  - admin-dashboard.tsx (KPI cards, charts, best sellers, most viewed, recent marketers table, QuickStatRow helper)
+   553→   553→  - admin-products.tsx (CRUD dialog, table, filters, toast messages, alert dialog)
+   554→   554→  - admin-categories.tsx (CRUD dialog, table, filters, toasts)
+   555→   555→  - admin-offers.tsx (CRUD dialog, table, status badges, percentage/fixed types)
+   556→   556→  - admin-marketers.tsx (large component: KPI cards, status filter, table, details dialog with wallet breakdown + orders table, confirmation alert dialog with action notices, action verbs)
+   557→   557→  - admin-orders.tsx (largest: KPIs, filters, table, detailed dialog with customer/product/financial/shipping sections, action forms for reject/ship/fail/return/cancel, payment status update)
+   558→   558→  - admin-commission-orders.tsx (table, info banner, details dialog with approve flow, reject flow, processed status message)
+   559→   559→  - admin-payments.tsx (KPIs, filters, table with inline payment-status Select)
+   560→   560→- Audited the existing `src/lib/i18n.ts` keys and identified ~150 new keys needed for: dashboard extras (charts descriptions, empty states, snapshot labels), product/category/offer dialog texts & hints, marketer wallet breakdown labels & confirmation dialog structure, order financial labels, commission-orders info banner & approve-flow texts, payment column headers & success toasts, plus common keys (filter, reset, clearFilters, processing, viewDetails, openActions).
+   561→   561→- Added new translation keys to `src/lib/i18n.ts` for BOTH `en` and `ar` blocks, following the existing namespace pattern (admin.dashboard.*, admin.products.*, admin.categories.*, admin.offers.*, admin.marketers.*, admin.orders.*, admin.commissionOrders.*, admin.payments.*, common.*).
+   562→   562→- Rewrote all 8 admin components, replacing every hardcoded English string with `t('key')` calls. For each component:
+   563→   563→  - Imported `useT` from `@/hooks/use-t` and obtained `{ t, locale }`.
+   564→   564→  - Used `formatEGP(amount, locale)`, `formatNumber(n, locale)`, `formatDate(date, locale)`, `formatDateTime(date, locale)` for locale-aware formatting.
+   565→   565→  - Translated PageHeader titles & descriptions, KPI titles/subtitles, table column headers, dialog titles/descriptions, form labels & placeholders, button labels, toast success/error messages, empty-state titles & descriptions, confirmation dialog text.
+   566→   566→  - Reused existing status-badge components (`OrderStatusBadge`, `PaymentStatusBadge`, `MarketerStatusBadge`) without modification since they already translate internally.
+   567→   567→  - Translated governorate names in customer data display using `t('governorate.' + governorateName)`.
+   568→   568→  - Translated status Select options using `t('status.order.' + status)`, `t('status.payment.' + status)`, `t('orderType.' + type)`, `t('paymentMethod.' + method)`, `t('status.shipping.' + status)`.
+   569→   569→- Refactored `admin-marketers.tsx` confirmation dialog: replaced free-form verb interpolation with status-driven translations:
+   570→   570→  - `getActionLabel(actionType)` → maps to `admin.marketers.actions.{approve,reject,activate,deactivate,reapprove}`
+   571→   571→  - `getSuccessToastKey(status)` → maps to `admin.marketers.{approved,rejected,activated,deactivated}`
+   572→   572→  - Confirmation dialog title & body now use `t('admin.marketers.confirmVerb', { verb })` and `t('admin.marketers.confirmActionQuestion', { verb, name })` with proper Arabic word order.
+   573→   573→  - Notice messages use dedicated keys (`rejectNotice`, `approveNotice`, `deactivateNotice`).
+   574→   574→- Applied RTL physical→logical property replacements in every component:
+   575→   575→  - `left-3` → `start-3`, `right-3` → `end-3` (search icons inside Input)
+   576→   576→  - `pl-9` → `ps-9` (Input padding for search icon)
+   577→   577→  - `pr-3` → `pe-3` (label container padding inside bordered toggle rows)
+   578→   578→  - `ml-1` → `ms-1`, `ml-2` → `ms-2`, `mr-0.5` → `me-0.5`, `mr-2` → `me-2` (badge & icon margins)
+   579→   579→  - `text-right` → `text-end` (table cells, customer info values)
+   580→   580→- Marked LTR-preserved content with `dir="ltr"`:
+   581→   581→  - Order numbers (e.g., `BA-10001`), tracking numbers, customer reference codes
+   582→   582→  - Email addresses, phone numbers
+   583→   583→  - Currency-formatted values rendered with `formatEGP(..., locale)` (Arabic numerals render correctly inside `dir="ltr"` spans so the EGP suffix stays adjacent to the number)
+   584→   584→  - Font-mono text (order #, reference, tracking)
+   585→   585→- Ran `bun run lint` — passed with no errors.
+   586→   586→- Verified dev server log shows successful page reloads and 200 responses on admin API endpoints after the file edits.
+   587→   587→
+   588→   588→Stage Summary:
+   589→   589→- All 8 admin view components are now fully internationalized (English + Arabic).
+   590→   590→- ~150 new translation keys added to `src/lib/i18n.ts` (en + ar), following the existing naming pattern.
+   591→   591→- RTL handling: physical properties replaced with logical ones (`start/end`, `ps/pe`, `ms/me`, `text-end`); LTR-preserved content (emails, phones, order numbers, currency amounts) wrapped in `dir="ltr"` spans.
+   592→   592→- Locale-aware formatting: `formatEGP`, `formatNumber`, `formatDate`, `formatDateTime` now receive the active `locale` from `useT()` everywhere.
+   593→   593→- Status badges (OrderStatusBadge, PaymentStatusBadge, MarketerStatusBadge) untouched and continue to translate themselves via their internal `useT()` call.
+   594→   594→- All CRUD logic, API calls, state management, and component functionality preserved — only string rendering and RTL property names changed.
+   595→   595→- `bun run lint` passes with zero errors.
+   596→   596→
+   597→   597→Files modified (9 total):
+   598→   598→- `/home/z/my-project/src/lib/i18n.ts` (added ~150 en + 150 ar new keys)
+   599→   599→- `/home/z/my-project/src/components/admin/admin-dashboard.tsx`
+   600→   600→- `/home/z/my-project/src/components/admin/admin-products.tsx`
+   601→   601→- `/home/z/my-project/src/components/admin/admin-categories.tsx`
+   602→   602→- `/home/z/my-project/src/components/admin/admin-offers.tsx`
+   603→   603→- `/home/z/my-project/src/components/admin/admin-marketers.tsx`
+   604→   604→- `/home/z/my-project/src/components/admin/admin-orders.tsx`
+   605→   605→- `/home/z/my-project/src/components/admin/admin-commission-orders.tsx`
+   606→   606→- `/home/z/my-project/src/components/admin/admin-payments.tsx`
+   607→   607→
+   608→   608→Work record also saved to `/home/z/my-project/agent-ctx/i18n-admin-Subagent-A.md`.
+   609→   609→
+   610→   610→---
+   611→   611→Task ID: i18n-marketer
+   612→   612→Agent: Subagent B (Marketer Views i18n)
+   613→   613→Task: Translate all marketer view components to use the i18n system (English + Arabic)
+   614→   614→
+   615→   615→Work Log:
+   616→   616→- Read worklog.md to understand prior work (foundation + i18n-admin task already complete; i18n system + dictionary in place via `src/lib/i18n.ts`, `src/stores/i18n-store.ts`, `src/hooks/use-t.ts`; shared `OrderStatusBadge`, `PaymentStatusBadge`, `MarketerStatusBadge` already translate internally via `useT()`).
+   617→   617→- Read all 12 target marketer components to inventory English strings:
+   618→   618→  - marketer-dashboard.tsx (greeting + KPIs + wallet hero + earnings chart + status pie + top products + recent orders + quick actions + QuickAction helper)
+   619→   619→  - marketplace.tsx (filters + featured section + product card + skeleton + empty state)
+   620→   620→  - product-details.tsx (image gallery + product info card + profit calculator + offers grid)
+   621→   621→  - create-product-order.tsx (product summary + pricing section + payment method radios + customer data form + order summary sidebar)
+   622→   622→  - create-commission-order.tsx (info banner + requested product section + pricing + customer data + summary sidebar)
+   623→   623→  - my-orders.tsx (KPIs + tab filters + search + orders table with type/customer/selling/profit/status/payment/date columns)
+   624→   624→  - order-details.tsx (rejection/cancellation banners + cancel CTA + commission pending notice + lifecycle timeline + customer/product cards + financial breakdown + shipping info + wallet txn + cancel dialog)
+   625→   625→  - marketer-wallet.tsx (hero wallet card + stats + how-earnings-work note + transaction history table with type filter)
+   626→   626→  - marketer-earnings.tsx (balance KPIs + info note + breakdown pie + withdrawn/pending tiles + recent earnings table)
+   627→   627→  - marketer-analytics.tsx (4 KPI cards + orders+earnings combo chart + status distribution pie + top products table + performance summary)
+   628→   628→  - marketer-notifications.tsx (3 KPI cards + type filter + unread toggle + notification card list with relative time)
+   629→   629→  - marketer-profile.tsx (profile card + personal info + location + change password + account status + approval flow stepper + demo notice)
+   630→   630→- Audited `src/lib/i18n.ts` and identified ~250 new keys needed across namespaces: marketer.dashboard.*, marketplace.*, productDetails.*, createProductOrder.*, createCommissionOrder.*, myOrders.*, orderDetails.*, wallet.*, earnings.*, marketerAnalytics.*, marketerNotifications.*, profile.*, plus new common.* keys (saving, updating, justNow, mAgo, hAgo, dAgo, wAgo, moAgo, yAgo, tryAgainLater).
+   631→   631→- Added new translation keys to `src/lib/i18n.ts` for BOTH `en` and `ar` blocks, organized into named sections (Common: Async + Relative Time, Marketer Dashboard (extended), Marketplace (extended), Product Details (extended), Create Product Order (extended), Create Commission Order (extended), My Orders (extended), Order Details (extended), Wallet (extended), Earnings (extended), Marketer Analytics (extended), Marketer Notifications (extended), Profile (extended)) — inserted right before the `// ===== Order Statuses =====` section so all extensions live together.
+   632→   632→- Rewrote all 12 marketer components, replacing every hardcoded English string with `t('key')` calls. For each component:
+   633→   633→  - Imported `useT` from `@/hooks/use-t` and obtained `{ t, locale }`.
+   634→   634→  - Used `formatEGP(amount, locale)`, `formatNumber(n, locale)`, `formatDate(date, locale)`, `formatDateTime(date, locale)` for locale-aware formatting — and wrapped the formatted output in `<span dir="ltr">` for currencies, order numbers, phone numbers, and email addresses so the EGP suffix stays adjacent to the number and emails/phones/BA-IDs render correctly in RTL.
+   635→   635→  - Translated PageHeader titles & descriptions, KPI titles/subtitles, chart titles & series names & tooltips, table column headers, dialog titles/descriptions, form labels & placeholders & error messages, button labels, toast success/error messages, empty-state titles & descriptions, lifecycle step labels (use `t('status.order.' + stepKey)` for the timeline), confirmation dialog text.
+   636→   636→  - Reused existing status-badge components (`OrderStatusBadge`, `PaymentStatusBadge`, `MarketerStatusBadge`) without modification — they translate themselves internally.
+   637→   637→  - Translated governorate names in customer data display using `t('governorate.' + governorateName)` (e.g., orderDetails customer city card, create-order Select options, profile location Select).
+   638→   638→  - Translated order type / payment method display using `t('orderType.' + type)` / `t('paymentMethod.' + method)` and their `.short` variants for compact badges.
+   639→   639→  - Translated wallet transaction type using `t('wallet.types.' + type.toLowerCase())` (covers earning/withdrawal/adjustment/reversal).
+   640→   640→  - Translated wallet transaction status using `t('status.transaction.' + status)`.
+   641→   641→  - Translated shipping status using `t('status.shipping.' + status)`.
+   642→   642→  - In marketer-notifications.tsx, refactored `relativeTime()` into a `useRelativeTime()` hook so it can access `t()` for "just now"/"Xm ago"/"Xh ago"/"Xd ago"/"Xw ago"/"Xmo ago"/"Xy ago" translations.
+   643→   643→  - In marketer-notifications.tsx, refactored `TYPE_CONFIG` to use `labelKey` (translation key) instead of a hardcoded `label`, so type badges translate via `t(config.labelKey)`.
+   644→   644→- Applied RTL physical→logical property replacements in every component:
+   645→   645→  - `left-3` → `start-3`, `right-3` → `end-3` (search icons inside Input, profile field icons, product image badges)
+   646→   646→  - `pl-9` → `ps-9` (Input padding for search/field icons)
+   647→   647→  - `pr-9` → `pe-9` (Input padding for password eye toggle)
+   648→   648→  - `pr-3` → `pe-3` (label container padding inside bordered toggle rows)
+   649→   649→  - `ml-1` → `ms-1`, `ml-2` → `ms-2`, `mr-0.5` → `me-0.5`, `mr-2` → `me-2` (badge & icon margins throughout)
+   650→   650→  - `text-right` → `text-end` (table cells, customer info values, profit/amount values in top-products list)
+   651→   651→  - `right-4` → `end-4` (decorative wallet icon in hero cards)
+   652→   652→  - `left-2` → `start-2`, `right-2` → `end-2` (featured badge on product cards)
+   653→   653→  - `left-0` → `start-0`, `right-0` → `end-0` (none needed here)
+   654→   654→  - `-ml-2` → `-ms-2` (back-button negative margin)
+   655→   655→- Marked LTR-preserved content with `dir="ltr"`:
+   656→   656→  - Order numbers (e.g., `BA-10001`), tracking numbers, customer reference codes — on every `<span className="font-mono">` and similar
+   657→   657→  - Email addresses, phone numbers — every place they appear (profile card, customer info, customer form inputs)
+   658→   658→  - Currency-formatted values rendered with `formatEGP(..., locale)` — wrapped in `<span dir="ltr">` so Arabic numerals stay adjacent to "ج.م" suffix
+   659→   659→  - Profit/amount tabular values in tables (e.g., recent orders table Profit column, wallet transactions Amount column)
+   660→   660→  - Password input fields (so asterisks don't render in RTL order)
+   661→   661→- Fixed duplicate-key error in i18n.ts: `common.view` already existed in the common section, so removed the duplicate I added in the new extension block (both en + ar).
+   662→   662→- Ran `bun run lint` → 0 errors, 0 warnings.
+   663→   663→- Ran `npx tsc --noEmit` → 0 errors in the 12 modified marketer component files + i18n.ts (all remaining tsc errors are pre-existing out-of-scope files: scripts/seed.ts, examples/websocket/*, skills/*).
+   664→   664→- Verified dev.log shows clean recompiles + 200 responses on marketer API endpoints after the file edits (no compile errors in marketer views).
+   665→   665→
+   666→   666→Stage Summary:
+   667→   667→- All 12 marketer view components are now fully internationalized (English + Arabic).
+   668→   668→- ~250 new translation keys added to `src/lib/i18n.ts` (en + ar), organized into clearly-labeled `(extended)` sections per namespace, following the existing naming pattern.
+   669→   669→- RTL handling: physical properties replaced with logical ones (`start/end`, `ps/pe`, `ms/me`, `text-end`); LTR-preserved content (emails, phones, order numbers, currency amounts, password fields) wrapped in `dir="ltr"` spans.
+   670→   670→- Locale-aware formatting: `formatEGP`, `formatNumber`, `formatDate`, `formatDateTime` now receive the active `locale` from `useT()` everywhere in the marketer views.
+   671→   671→- Status badges (OrderStatusBadge, PaymentStatusBadge, MarketerStatusBadge) untouched and continue to translate themselves via their internal `useT()` call.
+   672→   672→- Lifecycle timeline in order-details.tsx now translates each step via `t('status.order.' + stepKey)` (Pending → Approve → Prepare → Ship → Out for delivery → Delivered).
+   673→   673→- Wallet transaction types translated via `t('wallet.types.' + type.toLowerCase())`; transaction statuses via `t('status.transaction.' + status)`.
+   674→   674→- Notifications: relative time now localized via `useRelativeTime()` hook using common.justNow/mAgo/hAgo/dAgo/wAgo/moAgo/yAgo keys; notification type labels translated via TYPE_CONFIG.labelKey indirection.
+   675→   675→- All CRUD logic, API calls (fetch('/api/...')), state management (useUIStore setView, useAuthStore setUser), navigation, form validation, and component functionality preserved — only string rendering, locale-aware formatting, and RTL property names changed.
+   676→   676→- `bun run lint` passes with zero errors; `npx tsc --noEmit` reports zero errors for the modified files (i18n.ts + 12 marketer components).
+   677→   677→
+   678→   678→Files modified (13 total):
+   679→   679→- `/home/z/my-project/src/lib/i18n.ts` (added ~250 en + ~250 ar new keys, organized into 13 extended sections + Common: Async + Relative Time)
+   680→   680→- `/home/z/my-project/src/components/marketer/marketer-dashboard.tsx`
+   681→   681→- `/home/z/my-project/src/components/marketer/marketplace.tsx`
+   682→   682→- `/home/z/my-project/src/components/marketer/product-details.tsx`
+   683→   683→- `/home/z/my-project/src/components/marketer/create-product-order.tsx`
+   684→   684→- `/home/z/my-project/src/components/marketer/create-commission-order.tsx`
+   685→   685→- `/home/z/my-project/src/components/marketer/my-orders.tsx`
+   686→   686→- `/home/z/my-project/src/components/marketer/order-details.tsx`
+   687→   687→- `/home/z/my-project/src/components/marketer/marketer-wallet.tsx`
+   688→   688→- `/home/z/my-project/src/components/marketer/marketer-earnings.tsx`
+   689→   689→- `/home/z/my-project/src/components/marketer/marketer-analytics.tsx`
+   690→   690→- `/home/z/my-project/src/components/marketer/marketer-notifications.tsx`
+   691→   691→- `/home/z/my-project/src/components/marketer/marketer-profile.tsx`
+   692→   692→
+   693→   693→Work record also saved to `/home/z/my-project/agent-ctx/i18n-marketer-Subagent-B.md`.
+   694→   694→

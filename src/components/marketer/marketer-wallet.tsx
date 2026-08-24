@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { toast } from 'sonner'
+import { useT } from '@/hooks/use-t'
 import { formatEGP, formatNumber, formatDateTime } from '@/lib/status-config'
 import {
   Wallet, DollarSign, Clock, ArrowDownToLine,
@@ -51,20 +52,6 @@ interface WalletTxn {
     orderNumber: string
     type: string
   } | null
-}
-
-const TXN_TYPE_LABEL: Record<string, string> = {
-  EARNING: 'Earning',
-  WITHDRAWAL: 'Withdrawal',
-  ADJUSTMENT: 'Adjustment',
-  REVERSAL: 'Reversal',
-}
-
-const TXN_STATUS_LABEL: Record<string, string> = {
-  PENDING: 'Pending',
-  AVAILABLE: 'Available',
-  COMPLETED: 'Completed',
-  CANCELLED: 'Cancelled',
 }
 
 function typeBadgeClass(type: string): string {
@@ -98,6 +85,7 @@ function statusBadgeClass(status: string): string {
 }
 
 export function MarketerWallet() {
+  const { t, locale } = useT()
   const [wallet, setWallet] = useState<WalletData | null>(null)
   const [transactions, setTransactions] = useState<WalletTxn[]>([])
   const [loading, setLoading] = useState(true)
@@ -111,18 +99,18 @@ export function MarketerWallet() {
       const res = await fetch('/api/wallet')
       if (!res.ok) {
         const j = await res.json().catch(() => null)
-        throw new Error(j?.error || 'Failed to load wallet')
+        throw new Error(j?.error || t('wallet.unableToLoad'))
       }
       const json = await res.json()
       setWallet(json.wallet)
       setTransactions(json.wallet?.transactions || [])
     } catch (e: any) {
-      setError(e.message || 'Failed to load wallet')
-      toast.error(e.message || 'Failed to load wallet')
+      setError(e.message || t('wallet.unableToLoad'))
+      toast.error(e.message || t('wallet.unableToLoad'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     load()
@@ -136,7 +124,7 @@ export function MarketerWallet() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <PageHeader title="My Wallet" description="Your balance and transactions" icon={Wallet} />
+        <PageHeader title={t('wallet.title')} description={t('wallet.subtitle')} icon={Wallet} />
         <Skeleton className="h-[200px] rounded-2xl" />
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -151,11 +139,11 @@ export function MarketerWallet() {
   if (error || !wallet) {
     return (
       <div className="space-y-6">
-        <PageHeader title="My Wallet" description="Your balance and transactions" icon={Wallet} />
+        <PageHeader title={t('wallet.title')} description={t('wallet.subtitle')} icon={Wallet} />
         <EmptyState
           icon={Activity}
-          title="Unable to load wallet"
-          description={error || 'Please try again later.'}
+          title={t('wallet.unableToLoad')}
+          description={error || t('common.tryAgainLater')}
         />
       </div>
     )
@@ -164,42 +152,42 @@ export function MarketerWallet() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="My Wallet"
-        description="Your balance and transactions"
+        title={t('wallet.title')}
+        description={t('wallet.subtitle')}
         icon={Wallet}
       />
 
       {/* Hero wallet card */}
       <div className="relative overflow-hidden rounded-2xl bg-gold-gradient p-6 shadow-lg">
-        <div className="absolute right-4 top-4 opacity-20">
+        <div className="absolute end-4 top-4 opacity-20">
           <Wallet className="h-32 w-32 text-brand-brown" />
         </div>
         <div className="absolute inset-0 bg-gradient-to-br from-brand-brown/0 via-brand-brown/0 to-brand-brown/10" />
         <div className="relative">
           <div className="flex items-center gap-2">
             <Wallet className="h-5 w-5 text-brand-brown" />
-            <p className="text-sm font-medium text-brand-brown/80">Available Balance</p>
+            <p className="text-sm font-medium text-brand-brown/80">{t('wallet.balance')}</p>
           </div>
           <p className="mt-2 text-4xl font-bold tracking-tight text-brand-brown sm:text-5xl">
-            {formatEGP(wallet.availableBalance)}
+            <span dir="ltr">{formatEGP(wallet.availableBalance, locale)}</span>
           </p>
           <div className="mt-6 flex flex-wrap gap-6">
             <div>
-              <p className="text-xs font-medium text-brand-brown/70">Pending Earnings</p>
+              <p className="text-xs font-medium text-brand-brown/70">{t('wallet.pendingEarnings')}</p>
               <p className="mt-0.5 text-lg font-bold text-brand-brown">
-                {formatEGP(wallet.pendingEarnings)}
+                <span dir="ltr">{formatEGP(wallet.pendingEarnings, locale)}</span>
               </p>
             </div>
-            <div className="border-l border-brand-brown/20 pl-6">
-              <p className="text-xs font-medium text-brand-brown/70">Total Earnings</p>
+            <div className="border-s border-brand-brown/20 ps-6">
+              <p className="text-xs font-medium text-brand-brown/70">{t('wallet.totalEarnings')}</p>
               <p className="mt-0.5 text-lg font-bold text-brand-brown">
-                {formatEGP(wallet.totalEarnings)}
+                <span dir="ltr">{formatEGP(wallet.totalEarnings, locale)}</span>
               </p>
             </div>
-            <div className="border-l border-brand-brown/20 pl-6">
-              <p className="text-xs font-medium text-brand-brown/70">Withdrawn</p>
+            <div className="border-s border-brand-brown/20 ps-6">
+              <p className="text-xs font-medium text-brand-brown/70">{t('wallet.withdrawn')}</p>
               <p className="mt-0.5 text-lg font-bold text-brand-brown">
-                {formatEGP(wallet.withdrawnAmount)}
+                <span dir="ltr">{formatEGP(wallet.withdrawnAmount, locale)}</span>
               </p>
             </div>
           </div>
@@ -209,25 +197,25 @@ export function MarketerWallet() {
       {/* Stats row */}
       <div className="grid gap-4 grid-cols-1 sm:grid-cols-3">
         <KpiCard
-          title="Total Earnings"
-          value={formatEGP(wallet.totalEarnings)}
+          title={t('wallet.totalEarnings')}
+          value={formatEGP(wallet.totalEarnings, locale)}
           icon={DollarSign}
           variant="default"
-          subtitle="All-time earnings"
+          subtitle={t('wallet.allTimeEarnings')}
         />
         <KpiCard
-          title="Pending Earnings"
-          value={formatEGP(wallet.pendingEarnings)}
+          title={t('wallet.pendingEarnings')}
+          value={formatEGP(wallet.pendingEarnings, locale)}
           icon={Clock}
           variant="gold"
-          subtitle="Awaiting delivery"
+          subtitle={t('wallet.awaitingDelivery')}
         />
         <KpiCard
-          title="Withdrawn"
-          value={formatEGP(wallet.withdrawnAmount)}
+          title={t('wallet.withdrawn')}
+          value={formatEGP(wallet.withdrawnAmount, locale)}
           icon={ArrowDownToLine}
           variant="default"
-          subtitle="Total withdrawn"
+          subtitle={t('wallet.totalWithdrawn')}
         />
       </div>
 
@@ -235,12 +223,9 @@ export function MarketerWallet() {
       <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
         <Info className="h-5 w-5 shrink-0 text-primary mt-0.5" />
         <div className="text-sm">
-          <p className="font-medium text-foreground">How earnings work</p>
+          <p className="font-medium text-foreground">{t('wallet.howEarningsWork')}</p>
           <p className="mt-0.5 text-muted-foreground">
-            Earnings are recorded as <span className="font-medium text-amber-700">Pending</span> when
-            an order is approved. They become <span className="font-medium text-emerald-700">Available</span> after
-            the order is delivered, and then <span className="font-medium text-emerald-700">Completed</span> once
-            you withdraw them.
+            {t('wallet.howEarningsWorkDesc')}
           </p>
         </div>
       </div>
@@ -252,25 +237,25 @@ export function MarketerWallet() {
             <div>
               <CardTitle className="flex items-center gap-2">
                 <Activity className="h-4 w-4 text-primary" />
-                Transaction History
+                {t('wallet.transactionHistory')}
               </CardTitle>
               <CardDescription>
                 {transactions.length > 0
-                  ? `Showing ${formatNumber(filteredTxns.length)} of ${formatNumber(transactions.length)} transactions`
-                  : 'All your wallet activity'}
+                  ? t('wallet.showingOf', { filtered: formatNumber(filteredTxns.length, locale), total: formatNumber(transactions.length, locale) })
+                  : t('wallet.allWalletActivity')}
               </CardDescription>
             </div>
             <Select value={typeFilter} onValueChange={setTypeFilter}>
               <SelectTrigger className="sm:w-[180px]">
-                <Filter className="mr-2 h-4 w-4 text-muted-foreground" />
-                <SelectValue placeholder="Filter by type" />
+                <Filter className="me-2 h-4 w-4 text-muted-foreground" />
+                <SelectValue placeholder={t('wallet.filterByType')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All types</SelectItem>
-                <SelectItem value="EARNING">Earnings</SelectItem>
-                <SelectItem value="WITHDRAWAL">Withdrawals</SelectItem>
-                <SelectItem value="ADJUSTMENT">Adjustments</SelectItem>
-                <SelectItem value="REVERSAL">Reversals</SelectItem>
+                <SelectItem value="all">{t('wallet.allTypes')}</SelectItem>
+                <SelectItem value="EARNING">{t('wallet.earningsPlural')}</SelectItem>
+                <SelectItem value="WITHDRAWAL">{t('wallet.withdrawalsPlural')}</SelectItem>
+                <SelectItem value="ADJUSTMENT">{t('wallet.adjustmentsPlural')}</SelectItem>
+                <SelectItem value="REVERSAL">{t('wallet.reversalsPlural')}</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -279,11 +264,11 @@ export function MarketerWallet() {
           {filteredTxns.length === 0 ? (
             <EmptyState
               icon={Wallet}
-              title={transactions.length === 0 ? 'No transactions yet' : 'No matching transactions'}
+              title={transactions.length === 0 ? t('wallet.empty') : t('wallet.noMatchingTransactions')}
               description={
                 transactions.length === 0
-                  ? 'Your wallet activity will appear here once you earn or withdraw funds.'
-                  : 'Try a different filter.'
+                  ? t('wallet.walletActivityDesc')
+                  : t('wallet.tryDifferentFilter')
               }
               className="py-12"
             />
@@ -293,20 +278,20 @@ export function MarketerWallet() {
                 <Table>
                   <TableHeader className="sticky top-0 z-10 bg-card">
                     <TableRow className="bg-muted/40">
-                      <TableHead>Type</TableHead>
-                      <TableHead>Description</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="hidden md:table-cell">Related Order</TableHead>
-                      <TableHead className="text-right">Date</TableHead>
+                      <TableHead>{t('wallet.col.type')}</TableHead>
+                      <TableHead>{t('wallet.col.description')}</TableHead>
+                      <TableHead className="text-end">{t('wallet.col.amount')}</TableHead>
+                      <TableHead>{t('common.status')}</TableHead>
+                      <TableHead className="hidden md:table-cell">{t('orderDetails.relatedOrder')}</TableHead>
+                      <TableHead className="text-end">{t('wallet.col.date')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredTxns.map((t) => {
-                      const isDebit = t.type === 'WITHDRAWAL' || t.type === 'REVERSAL'
+                    {filteredTxns.map((txn) => {
+                      const isDebit = txn.type === 'WITHDRAWAL' || txn.type === 'REVERSAL'
                       const TypeIcon = isDebit ? ArrowDownCircle : ArrowUpCircle
                       return (
-                        <TableRow key={t.id} className="hover:bg-muted/40">
+                        <TableRow key={txn.id} className="hover:bg-muted/40">
                           <TableCell>
                             <div className="flex items-center gap-2">
                               <div
@@ -317,37 +302,38 @@ export function MarketerWallet() {
                               >
                                 <TypeIcon className="h-4 w-4" />
                               </div>
-                              <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${typeBadgeClass(t.type)}`}>
-                                {TXN_TYPE_LABEL[t.type] || t.type}
+                              <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${typeBadgeClass(txn.type)}`}>
+                                {t('wallet.types.' + txn.type.toLowerCase())}
                               </span>
                             </div>
                           </TableCell>
                           <TableCell className="max-w-[260px]">
                             <span className="text-sm text-muted-foreground line-clamp-2">
-                              {t.description || '—'}
+                              {txn.description || '—'}
                             </span>
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-end">
                             <span
                               className={
                                 'text-sm font-bold tabular-nums ' +
                                 (isDebit ? 'text-brand-red' : 'text-emerald-600')
                               }
+                              dir="ltr"
                             >
                               {isDebit ? '−' : '+'}
-                              {formatEGP(t.amount)}
+                              {formatEGP(txn.amount, locale)}
                             </span>
                           </TableCell>
                           <TableCell>
-                            <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusBadgeClass(t.status)}`}>
-                              {TXN_STATUS_LABEL[t.status] || t.status}
+                            <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusBadgeClass(txn.status)}`}>
+                              {t('status.transaction.' + txn.status)}
                             </span>
                           </TableCell>
                           <TableCell className="hidden md:table-cell">
-                            {t.order ? (
+                            {txn.order ? (
                               <div className="flex items-center gap-1.5">
-                                <span className="font-mono text-xs">{t.order.orderNumber}</span>
-                                {t.order.type === 'COMMISSION' ? (
+                                <span className="font-mono text-xs" dir="ltr">{txn.order.orderNumber}</span>
+                                {txn.order.type === 'COMMISSION' ? (
                                   <ScrollText className="h-3 w-3 text-primary" />
                                 ) : (
                                   <ShoppingCart className="h-3 w-3 text-muted-foreground" />
@@ -357,8 +343,8 @@ export function MarketerWallet() {
                               <span className="text-xs text-muted-foreground">—</span>
                             )}
                           </TableCell>
-                          <TableCell className="text-right text-sm text-muted-foreground whitespace-nowrap">
-                            {formatDateTime(t.createdAt)}
+                          <TableCell className="text-end text-sm text-muted-foreground whitespace-nowrap">
+                            {formatDateTime(txn.createdAt, locale)}
                           </TableCell>
                         </TableRow>
                       )

@@ -53,6 +53,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { toast } from 'sonner'
+import { useT } from '@/hooks/use-t'
 import { formatEGP, formatNumber } from '@/lib/status-config'
 import {
   Package,
@@ -122,6 +123,7 @@ function parseImages(images: string): string[] {
 }
 
 export function AdminProducts() {
+  const { t, locale } = useT()
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<CategoryRef[]>([])
   const [loading, setLoading] = useState(true)
@@ -147,11 +149,11 @@ export function AdminProducts() {
       setProducts(productsData.products || [])
       setCategories(categoriesData.categories || [])
     } catch {
-      toast.error('Failed to load data')
+      toast.error(t('admin.products.loadDataFailed'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     loadData()
@@ -192,11 +194,11 @@ export function AdminProducts() {
 
   const handleSave = async () => {
     if (!form.name.trim()) {
-      toast.error('Product name is required')
+      toast.error(t('admin.products.nameRequired'))
       return
     }
     if (form.basePrice === '' || Number(form.basePrice) < 0) {
-      toast.error('A valid base price is required')
+      toast.error(t('admin.products.basePriceRequired'))
       return
     }
     setSaving(true)
@@ -223,12 +225,12 @@ export function AdminProducts() {
         body: JSON.stringify(body),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Failed to save')
-      toast.success(editingId ? 'Product updated successfully' : 'Product created successfully')
+      if (!res.ok) throw new Error(data.error || t('admin.products.saveFailed'))
+      toast.success(editingId ? t('admin.products.updated') : t('admin.products.created'))
       setDialogOpen(false)
       loadData()
     } catch (e: any) {
-      toast.error(e.message || 'Failed to save product')
+      toast.error(e.message || t('admin.products.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -241,13 +243,13 @@ export function AdminProducts() {
       const res = await fetch(`/api/products/${deleteId}`, { method: 'DELETE' })
       if (!res.ok) {
         const data = await res.json()
-        throw new Error(data.error || 'Failed to delete')
+        throw new Error(data.error || t('admin.products.deleteFailed'))
       }
-      toast.success('Product deleted')
+      toast.success(t('admin.products.deleted'))
       setDeleteId(null)
       loadData()
     } catch (e: any) {
-      toast.error(e.message || 'Failed to delete product')
+      toast.error(e.message || t('admin.products.deleteFailed'))
     } finally {
       setDeleting(false)
     }
@@ -261,48 +263,48 @@ export function AdminProducts() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ active: next }),
       })
-      if (!res.ok) throw new Error('Failed to toggle status')
-      toast.success(`Product ${next ? 'activated' : 'deactivated'}`)
+      if (!res.ok) throw new Error(t('admin.products.toggleFailed'))
+      toast.success(next ? t('admin.products.activated') : t('admin.products.deactivated'))
       setProducts((prev) =>
         prev.map((p) => (p.id === product.id ? { ...p, active: next } : p))
       )
     } catch (e: any) {
-      toast.error(e.message || 'Failed to update status')
+      toast.error(e.message || t('admin.products.toggleFailed'))
     }
   }
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Products"
-        description="Manage your product catalog, pricing, and availability"
+        title={t('admin.products.title')}
+        description={t('admin.products.subtitle')}
         icon={Package}
         action={
           <Button
             onClick={openCreate}
             className="bg-brand-gold text-brand-brown hover:bg-brand-gold/90"
           >
-            <Plus className="h-4 w-4" /> Add Product
+            <Plus className="h-4 w-4" /> {t('admin.products.addProduct')}
           </Button>
         }
       />
 
       {/* KPI Cards */}
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-        <KpiCard title="Total Products" value={formatNumber(products.length)} icon={Package} />
+        <KpiCard title={t('admin.kpi.totalProducts')} value={formatNumber(products.length, locale)} icon={Package} />
         <KpiCard
-          title="Active Products"
-          value={formatNumber(activeCount)}
+          title={t('admin.kpi.activeProducts')}
+          value={formatNumber(activeCount, locale)}
           icon={Power}
           variant="gold"
         />
         <KpiCard
-          title="Featured"
-          value={formatNumber(featuredCount)}
+          title={t('admin.kpi.featured')}
+          value={formatNumber(featuredCount, locale)}
           icon={Star}
           variant="dark"
         />
-        <KpiCard title="Catalog Value" value={formatEGP(totalValue)} icon={Sparkles} />
+        <KpiCard title={t('admin.kpi.catalogValue')} value={formatEGP(totalValue, locale)} icon={Sparkles} />
       </div>
 
       {/* Filters */}
@@ -310,20 +312,20 @@ export function AdminProducts() {
         <CardContent className="p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search products..."
+                placeholder={t('admin.products.searchPlaceholder')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
+                className="ps-9"
               />
             </div>
             <Select value={categoryFilter} onValueChange={setCategoryFilter}>
               <SelectTrigger className="w-full sm:w-[220px]">
-                <SelectValue placeholder="All categories" />
+                <SelectValue placeholder={t('admin.products.allCategories')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All categories</SelectItem>
+                <SelectItem value="all">{t('admin.products.allCategories')}</SelectItem>
                 {categories.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     {c.name}
@@ -334,7 +336,7 @@ export function AdminProducts() {
             <div className="flex items-center gap-2 px-3 py-1.5 border rounded-md">
               <Switch checked={featuredOnly} onCheckedChange={setFeaturedOnly} id="featured-filter" />
               <Label htmlFor="featured-filter" className="text-sm cursor-pointer">
-                Featured only
+                {t('admin.products.featuredOnly')}
               </Label>
             </div>
           </div>
@@ -353,18 +355,14 @@ export function AdminProducts() {
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={Package}
-              title="No products found"
-              description={
-                products.length === 0
-                  ? 'Get started by creating your first product.'
-                  : 'No products match your filters. Try adjusting your search.'
-              }
+              title={t('admin.products.noProducts')}
+              description={t('admin.products.noProductsDesc')}
               action={
                 <Button
                   onClick={openCreate}
                   className="bg-brand-gold text-brand-brown hover:bg-brand-gold/90"
                 >
-                  <Plus className="h-4 w-4" /> Add Product
+                  <Plus className="h-4 w-4" /> {t('admin.products.addProduct')}
                 </Button>
               }
             />
@@ -373,14 +371,14 @@ export function AdminProducts() {
               <Table>
                 <TableHeader className="sticky top-0 bg-card z-10">
                   <TableRow>
-                    <TableHead className="min-w-[240px]">Product</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead className="text-right">Base Price</TableHead>
-                    <TableHead className="text-right">Discount</TableHead>
-                    <TableHead className="text-right">Final Price</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-center">Featured</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead className="min-w-[240px]">{t('admin.products.col.product')}</TableHead>
+                    <TableHead>{t('common.category')}</TableHead>
+                    <TableHead className="text-end">{t('admin.products.col.basePrice')}</TableHead>
+                    <TableHead className="text-end">{t('common.discount')}</TableHead>
+                    <TableHead className="text-end">{t('admin.products.col.finalPrice')}</TableHead>
+                    <TableHead>{t('common.status')}</TableHead>
+                    <TableHead className="text-center">{t('admin.products.col.featured')}</TableHead>
+                    <TableHead className="text-end">{t('common.actions')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -406,7 +404,7 @@ export function AdminProducts() {
                                 {product.name}
                               </p>
                               <p className="text-xs text-muted-foreground truncate max-w-[220px]">
-                                {product.description || 'No description'}
+                                {product.description || t('admin.products.noDescription')}
                               </p>
                             </div>
                           </div>
@@ -415,26 +413,26 @@ export function AdminProducts() {
                           {product.category ? (
                             <Badge variant="secondary">{product.category.name}</Badge>
                           ) : (
-                            <span className="text-muted-foreground text-sm">Uncategorized</span>
+                            <span className="text-muted-foreground text-sm">{t('admin.products.fields.uncategorized')}</span>
                           )}
                         </TableCell>
-                        <TableCell className="text-right font-medium">
-                          {formatEGP(product.basePrice)}
+                        <TableCell className="text-end font-medium" dir="ltr">
+                          {formatEGP(product.basePrice, locale)}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-end">
                           {product.discount > 0 ? (
                             <Badge
                               variant="outline"
                               className="text-brand-red border-brand-red/30"
                             >
-                              -{formatEGP(product.discount)}
+                              -{formatEGP(product.discount, locale)}
                             </Badge>
                           ) : (
                             <span className="text-muted-foreground text-sm">—</span>
                           )}
                         </TableCell>
-                        <TableCell className="text-right font-semibold text-brand-gold">
-                          {formatEGP(product.finalPrice)}
+                        <TableCell className="text-end font-semibold text-brand-gold" dir="ltr">
+                          {formatEGP(product.finalPrice, locale)}
                         </TableCell>
                         <TableCell>
                           <Badge
@@ -445,7 +443,7 @@ export function AdminProducts() {
                                 : ''
                             }
                           >
-                            {product.active ? 'Active' : 'Inactive'}
+                            {product.active ? t('common.active') : t('common.inactive')}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-center">
@@ -455,28 +453,28 @@ export function AdminProducts() {
                             <Star className="h-4 w-4 inline text-muted-foreground/40" />
                           )}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-end">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button variant="ghost" size="icon">
                                 <MoreVertical className="h-4 w-4" />
-                                <span className="sr-only">Open actions</span>
+                                <span className="sr-only">{t('common.openActions')}</span>
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               <DropdownMenuItem onClick={() => openEdit(product)}>
-                                <Pencil className="h-4 w-4" /> Edit
+                                <Pencil className="h-4 w-4" /> {t('common.edit')}
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => toggleActive(product)}>
                                 <Power className="h-4 w-4" />{' '}
-                                {product.active ? 'Deactivate' : 'Activate'}
+                                {product.active ? t('admin.marketers.actions.deactivate') : t('admin.marketers.actions.activate')}
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 variant="destructive"
                                 onClick={() => setDeleteId(product.id)}
                               >
-                                <Trash2 className="h-4 w-4" /> Delete
+                                <Trash2 className="h-4 w-4" /> {t('common.delete')}
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -495,52 +493,52 @@ export function AdminProducts() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-[560px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editingId ? 'Edit Product' : 'Create Product'}</DialogTitle>
+            <DialogTitle>{editingId ? t('admin.products.editTitle') : t('admin.products.createTitle')}</DialogTitle>
             <DialogDescription>
               {editingId
-                ? 'Update the product information below.'
-                : 'Add a new product to your catalog.'}
+                ? t('admin.products.editDesc')
+                : t('admin.products.createDesc')}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">
             <div className="grid gap-2">
               <Label htmlFor="name">
-                Name <span className="text-destructive">*</span>
+                {t('admin.products.fields.name')} <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="name"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="Wireless Headphones"
+                placeholder={t('admin.products.namePlaceholder')}
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="description">Description</Label>
+              <Label htmlFor="description">{t('admin.products.fields.description')}</Label>
               <Textarea
                 id="description"
                 rows={3}
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
-                placeholder="Brief description of the product..."
+                placeholder={t('admin.products.descriptionPlaceholder')}
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="images">Image URLs (comma-separated)</Label>
+              <Label htmlFor="images">{t('admin.products.fields.images')}</Label>
               <Textarea
                 id="images"
                 rows={2}
                 value={form.images}
                 onChange={(e) => setForm({ ...form, images: e.target.value })}
-                placeholder="/products/headphones.png, /products/earbuds.png"
+                placeholder={t('admin.products.imagesPlaceholder')}
               />
               <p className="text-xs text-muted-foreground">
-                Separate multiple URLs with commas. First image is shown as the thumbnail.
+                {t('admin.products.imagesHint')}
               </p>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-2">
                 <Label htmlFor="basePrice">
-                  Base Price (EGP) <span className="text-destructive">*</span>
+                  {t('admin.products.fields.basePrice')} <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="basePrice"
@@ -553,7 +551,7 @@ export function AdminProducts() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="discount">Discount (EGP)</Label>
+                <Label htmlFor="discount">{t('admin.products.fields.discount')}</Label>
                 <Input
                   id="discount"
                   type="number"
@@ -566,7 +564,7 @@ export function AdminProducts() {
               </div>
             </div>
             <div className="grid gap-2">
-              <Label>Category</Label>
+              <Label>{t('admin.products.fields.category')}</Label>
               <Select
                 value={form.categoryId || 'none'}
                 onValueChange={(v) =>
@@ -574,10 +572,10 @@ export function AdminProducts() {
                 }
               >
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select a category" />
+                  <SelectValue placeholder={t('admin.products.fields.uncategorized')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">Uncategorized</SelectItem>
+                  <SelectItem value="none">{t('admin.products.fields.uncategorized')}</SelectItem>
                   {categories.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
                       {c.name}
@@ -587,12 +585,12 @@ export function AdminProducts() {
               </Select>
             </div>
             <div className="flex items-center justify-between rounded-md border p-3">
-              <div className="pr-3">
+              <div className="pe-3">
                 <Label htmlFor="active" className="cursor-pointer">
-                  Active
+                  {t('admin.products.fields.active')}
                 </Label>
                 <p className="text-xs text-muted-foreground">
-                  Inactive products are hidden from marketers
+                  {t('admin.products.activeHint')}
                 </p>
               </div>
               <Switch
@@ -602,12 +600,12 @@ export function AdminProducts() {
               />
             </div>
             <div className="flex items-center justify-between rounded-md border p-3">
-              <div className="pr-3">
+              <div className="pe-3">
                 <Label htmlFor="featured" className="cursor-pointer">
-                  Featured
+                  {t('admin.products.fields.featured')}
                 </Label>
                 <p className="text-xs text-muted-foreground">
-                  Featured products are highlighted in the marketplace
+                  {t('admin.products.featuredHint')}
                 </p>
               </div>
               <Switch
@@ -619,7 +617,7 @@ export function AdminProducts() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               onClick={handleSave}
@@ -627,7 +625,7 @@ export function AdminProducts() {
               className="bg-brand-gold text-brand-brown hover:bg-brand-gold/90"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              {editingId ? 'Save Changes' : 'Create Product'}
+              {editingId ? t('admin.products.saveChanges') : t('admin.products.createTitle')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -640,14 +638,13 @@ export function AdminProducts() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this product?</AlertDialogTitle>
+            <AlertDialogTitle>{t('admin.products.deleteTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. The product will be permanently removed from the
-              catalog and any related orders will keep their snapshot data.
+              {t('admin.products.deleteDesc')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting}>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault()
@@ -657,7 +654,7 @@ export function AdminProducts() {
               className="bg-brand-red text-white hover:bg-brand-red/90"
             >
               {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
-              Delete
+              {t('common.delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

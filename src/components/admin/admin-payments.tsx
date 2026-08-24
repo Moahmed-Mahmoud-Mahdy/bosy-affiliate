@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { toast } from 'sonner'
+import { useT } from '@/hooks/use-t'
 import { formatEGP, formatNumber, formatDate } from '@/lib/status-config'
 import {
   Wallet,
@@ -56,21 +57,17 @@ interface Order {
   createdAt: string
 }
 
-const PAYMENT_OPTIONS = [
-  { value: 'UNPAID', label: 'Unpaid' },
-  { value: 'DEPOSIT_PENDING', label: 'Deposit Pending' },
-  { value: 'DEPOSIT_PAID', label: 'Deposit Paid' },
-  { value: 'PARTIALLY_PAID', label: 'Partially Paid' },
-  { value: 'PAID', label: 'Paid' },
-  { value: 'REFUNDED', label: 'Refunded' },
-]
-
-const FILTER_OPTIONS = [
-  { value: 'all', label: 'All payment statuses' },
-  ...PAYMENT_OPTIONS,
+const PAYMENT_VALUES = [
+  'UNPAID',
+  'DEPOSIT_PENDING',
+  'DEPOSIT_PAID',
+  'PARTIALLY_PAID',
+  'PAID',
+  'REFUNDED',
 ]
 
 export function AdminPayments() {
+  const { t, locale } = useT()
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState('all')
@@ -83,15 +80,15 @@ export function AdminPayments() {
       const params = new URLSearchParams()
       if (search.trim()) params.set('search', search.trim())
       const res = await fetch(`/api/orders?${params.toString()}`)
-      if (!res.ok) throw new Error('Failed to load orders')
+      if (!res.ok) throw new Error(t('admin.payments.loadFailed'))
       const data = await res.json()
       setOrders(data.orders || [])
     } catch (e: any) {
-      toast.error(e.message || 'Failed to load orders')
+      toast.error(e.message || t('admin.payments.loadFailed'))
     } finally {
       setLoading(false)
     }
-  }, [search])
+  }, [search, t])
 
   useEffect(() => {
     loadOrders()
@@ -134,13 +131,13 @@ export function AdminPayments() {
         body: JSON.stringify({ paymentStatus: newStatus }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Failed to update payment status')
-      toast.success(`Payment status updated to ${newStatus}`)
+      if (!res.ok) throw new Error(data.error || t('admin.payments.updateFailed'))
+      toast.success(t('admin.payments.paymentUpdatedTo', { status: t('status.payment.' + newStatus) }))
       setOrders((prev) =>
         prev.map((o) => (o.id === orderId ? { ...o, paymentStatus: newStatus } : o))
       )
     } catch (e: any) {
-      toast.error(e.message || 'Failed to update payment status')
+      toast.error(e.message || t('admin.payments.updateFailed'))
     } finally {
       setUpdatingId(null)
     }
@@ -149,34 +146,34 @@ export function AdminPayments() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Payments"
-        description="Track payments, deposits, and refunds across all orders"
+        title={t('admin.payments.title')}
+        description={t('admin.payments.subtitle')}
         icon={Wallet}
       />
 
       {/* KPIs */}
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
         <KpiCard
-          title="Total Revenue"
-          value={formatEGP(totalRevenue)}
-          subtitle="From delivered orders"
+          title={t('admin.kpi.totalRevenue')}
+          value={formatEGP(totalRevenue, locale)}
+          subtitle={t('admin.payments.fromDelivered')}
           icon={TrendingUp}
           variant="gold"
         />
         <KpiCard
-          title="Pending Deposits"
-          value={formatNumber(pendingDeposits)}
+          title={t('admin.kpi.pendingDeposits')}
+          value={formatNumber(pendingDeposits, locale)}
           icon={Clock}
           variant="dark"
         />
         <KpiCard
-          title="Paid Orders"
-          value={formatNumber(paidOrders)}
+          title={t('admin.kpi.paidOrders')}
+          value={formatNumber(paidOrders, locale)}
           icon={CheckCircle2}
         />
         <KpiCard
-          title="Refunded"
-          value={formatNumber(refundedOrders)}
+          title={t('admin.kpi.refunded')}
+          value={formatNumber(refundedOrders, locale)}
           icon={RotateCcw}
           variant="red"
         />
@@ -187,22 +184,23 @@ export function AdminPayments() {
         <CardContent className="p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search by order #, customer name or phone..."
+                placeholder={t('admin.orders.searchPlaceholder')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
+                className="ps-9"
               />
             </div>
             <Select value={filter} onValueChange={setFilter}>
               <SelectTrigger className="w-full sm:w-[220px]">
-                <SelectValue placeholder="All payment statuses" />
+                <SelectValue placeholder={t('admin.payments.filter.allStatuses')} />
               </SelectTrigger>
               <SelectContent>
-                {FILTER_OPTIONS.map((f) => (
-                  <SelectItem key={f.value} value={f.value}>
-                    {f.label}
+                <SelectItem value="all">{t('admin.payments.filter.allStatuses')}</SelectItem>
+                {PAYMENT_VALUES.map((p) => (
+                  <SelectItem key={p} value={p}>
+                    {t('status.payment.' + p)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -223,66 +221,66 @@ export function AdminPayments() {
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={Wallet}
-              title="No payments found"
-              description="No orders match your filters. Try adjusting the search or status filter."
+              title={t('admin.payments.noPayments')}
+              description={t('admin.payments.noPaymentsDesc')}
             />
           ) : (
             <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
               <Table>
                 <TableHeader className="sticky top-0 bg-card z-10">
                   <TableRow>
-                    <TableHead className="min-w-[140px]">Order #</TableHead>
-                    <TableHead className="min-w-[180px]">Customer</TableHead>
-                    <TableHead>Method</TableHead>
-                    <TableHead className="text-right">Total</TableHead>
-                    <TableHead className="text-right">Deposit</TableHead>
-                    <TableHead className="text-right">Remaining</TableHead>
-                    <TableHead>Order Status</TableHead>
-                    <TableHead className="min-w-[180px]">Payment Status</TableHead>
-                    <TableHead>Date</TableHead>
+                    <TableHead className="min-w-[140px]">{t('admin.payments.col.orderNumber')}</TableHead>
+                    <TableHead className="min-w-[180px]">{t('admin.payments.col.customer')}</TableHead>
+                    <TableHead>{t('admin.payments.col.method')}</TableHead>
+                    <TableHead className="text-end">{t('admin.payments.col.total')}</TableHead>
+                    <TableHead className="text-end">{t('admin.payments.col.deposit')}</TableHead>
+                    <TableHead className="text-end">{t('admin.payments.col.remaining')}</TableHead>
+                    <TableHead>{t('admin.payments.col.orderStatus')}</TableHead>
+                    <TableHead className="min-w-[180px]">{t('admin.payments.col.paymentStatus')}</TableHead>
+                    <TableHead>{t('admin.payments.col.date')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filtered.map((o) => (
                     <TableRow key={o.id} className="hover:bg-muted/40">
                       <TableCell>
-                        <span className="font-semibold text-sm">{o.orderNumber}</span>
+                        <span className="font-semibold text-sm" dir="ltr">{o.orderNumber}</span>
                         {o.type === 'COMMISSION' && (
-                          <Badge variant="outline" className="ml-1 text-[10px] border-primary/40 text-primary bg-primary/10">COMM</Badge>
+                          <Badge variant="outline" className="ms-1 text-[10px] border-primary/40 text-primary bg-primary/10">COMM</Badge>
                         )}
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-col">
                           <span className="font-medium truncate max-w-[160px]">{o.customerName}</span>
-                          <span className="text-xs text-muted-foreground">{o.customerPhone}</span>
+                          <span className="text-xs text-muted-foreground" dir="ltr">{o.customerPhone}</span>
                         </div>
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline" className="text-xs">
                           {o.paymentMethod === 'DEPOSIT' ? (
                             <>
-                              <Banknote className="h-3 w-3 mr-0.5" /> Deposit
+                              <Banknote className="h-3 w-3 me-0.5" /> {t('paymentMethod.DEPOSIT.short')}
                             </>
                           ) : (
                             <>
-                              <Receipt className="h-3 w-3 mr-0.5" /> COD
+                              <Receipt className="h-3 w-3 me-0.5" /> {t('paymentMethod.COD.short')}
                             </>
                           )}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right font-medium">
-                        {formatEGP(o.customerTotal)}
+                      <TableCell className="text-end font-medium" dir="ltr">
+                        {formatEGP(o.customerTotal, locale)}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end" dir="ltr">
                         {o.depositAmount > 0 ? (
-                          formatEGP(o.depositAmount)
+                          formatEGP(o.depositAmount, locale)
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end" dir="ltr">
                         {o.remainingAmount > 0 ? (
-                          <span className="text-amber-700 font-medium">{formatEGP(o.remainingAmount)}</span>
+                          <span className="text-amber-700 font-medium">{formatEGP(o.remainingAmount, locale)}</span>
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
@@ -308,9 +306,9 @@ export function AdminPayments() {
                               )}
                             </SelectTrigger>
                             <SelectContent>
-                              {PAYMENT_OPTIONS.map((p) => (
-                                <SelectItem key={p.value} value={p.value}>
-                                  {p.label}
+                              {PAYMENT_VALUES.map((p) => (
+                                <SelectItem key={p} value={p}>
+                                  {t('status.payment.' + p)}
                                 </SelectItem>
                               ))}
                             </SelectContent>
@@ -318,7 +316,7 @@ export function AdminPayments() {
                         </div>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {formatDate(o.createdAt)}
+                        {formatDate(o.createdAt, locale)}
                       </TableCell>
                     </TableRow>
                   ))}

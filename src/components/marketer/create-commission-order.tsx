@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/select'
 import { toast } from 'sonner'
 import { useUIStore } from '@/stores/ui-store'
+import { useT } from '@/hooks/use-t'
 import { formatEGP, GOVERNORATES } from '@/lib/status-config'
 import {
   ArrowLeft,
@@ -80,6 +81,7 @@ const emptyCustomer: CustomerForm = {
 }
 
 export function CreateCommissionOrder() {
+  const { t, locale } = useT()
   const { setView } = useUIStore()
   const [form, setForm] = useState<CommissionForm>(emptyForm)
   const [customer, setCustomer] = useState<CustomerForm>(emptyCustomer)
@@ -95,23 +97,23 @@ export function CreateCommissionOrder() {
   const formErrors = useMemo(() => {
     const errs: Partial<Record<keyof CommissionForm, string>> = {}
     if (!form.requestedProduct.trim())
-      errs.requestedProduct = 'Requested product / service is required'
+      errs.requestedProduct = t('createCommissionOrder.errors.requestedProductRequired')
     if (!form.description.trim() || form.description.trim().length < 10)
-      errs.description = 'Please provide a detailed description (min 10 chars)'
-    if (sp <= 0) errs.sellingPrice = 'Selling price must be greater than zero'
-    if (sf < 0) errs.shippingFee = 'Shipping fee cannot be negative'
+      errs.description = t('createCommissionOrder.errors.descriptionRequired')
+    if (sp <= 0) errs.sellingPrice = t('createCommissionOrder.errors.priceGreaterZero')
+    if (sf < 0) errs.shippingFee = t('createCommissionOrder.errors.shippingNegative')
     return errs
-  }, [form, sp, sf])
+  }, [form, sp, sf, t])
 
   const customerErrors = useMemo(() => {
     const errs: Partial<Record<keyof CustomerForm, string>> = {}
-    if (!customer.name.trim()) errs.name = 'Customer name is required'
-    if (!customer.phone.trim()) errs.phone = 'Phone is required'
-    if (!customer.governorate) errs.governorate = 'Governorate is required'
-    if (!customer.city.trim()) errs.city = 'City is required'
-    if (!customer.address.trim()) errs.address = 'Address is required'
+    if (!customer.name.trim()) errs.name = t('createProductOrder.errors.requiredName')
+    if (!customer.phone.trim()) errs.phone = t('createProductOrder.errors.requiredPhone')
+    if (!customer.governorate) errs.governorate = t('createProductOrder.errors.requiredGovernorate')
+    if (!customer.city.trim()) errs.city = t('createProductOrder.errors.requiredCity')
+    if (!customer.address.trim()) errs.address = t('createProductOrder.errors.requiredAddress')
     return errs
-  }, [customer])
+  }, [customer, t])
 
   const depositTooHigh =
     form.paymentMethod === 'DEPOSIT' && da > customerTotal
@@ -124,15 +126,15 @@ export function CreateCommissionOrder() {
 
   const handleSubmit = async () => {
     if (Object.keys(formErrors).length > 0) {
-      toast.error('Please complete the requested product section')
+      toast.error(t('createCommissionOrder.errors.completeRequestSection'))
       return
     }
     if (Object.keys(customerErrors).length > 0) {
-      toast.error('Please complete all required customer fields')
+      toast.error(t('createCommissionOrder.errors.completeCustomerFields'))
       return
     }
     if (depositTooHigh) {
-      toast.error('Deposit cannot exceed the customer total')
+      toast.error(t('createProductOrder.errors.depositTooHigh'))
       return
     }
     setSubmitting(true)
@@ -159,13 +161,13 @@ export function CreateCommissionOrder() {
         body: JSON.stringify(body),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Failed to create order')
-      toast.success('Commission request submitted', {
-        description: `Order ${data.order?.orderNumber || ''} is now pending admin review.`,
+      if (!res.ok) throw new Error(data.error || t('createCommissionOrder.requestSubmitted'))
+      toast.success(t('createCommissionOrder.requestSubmitted'), {
+        description: t('createCommissionOrder.requestSubmittedDesc', { num: data.order?.orderNumber || '' }),
       })
       setView('my-orders')
     } catch (e: any) {
-      toast.error(e.message || 'Failed to create commission order')
+      toast.error(e.message || t('createCommissionOrder.requestSubmitted'))
     } finally {
       setSubmitting(false)
     }
@@ -177,14 +179,14 @@ export function CreateCommissionOrder() {
         variant="ghost"
         size="sm"
         onClick={() => setView('marketplace')}
-        className="-ml-2"
+        className="-ms-2"
       >
-        <ArrowLeft className="h-4 w-4" /> Back to Marketplace
+        <ArrowLeft className="h-4 w-4" /> {t('productDetails.backToMarketplace')}
       </Button>
 
       <PageHeader
-        title="Create Commission Order"
-        description="For special requests not in the marketplace"
+        title={t('createCommissionOrder.title')}
+        description={t('createCommissionOrder.subtitle')}
         icon={Sparkles}
       />
 
@@ -197,16 +199,14 @@ export function CreateCommissionOrder() {
             </div>
             <div className="space-y-1">
               <h2 className="font-semibold text-sm sm:text-base">
-                How commission orders work
+                {t('createCommissionOrder.howItWorksTitle')}
               </h2>
               <p className="text-sm text-muted-foreground">
-                Commission orders are for custom products/services. Admin will
-                review and set the actual cost.{' '}
+                {t('createCommissionOrder.howItWorksDesc')}{' '}
                 <span className="font-medium text-foreground">
-                  Your profit = Approved Selling Price − Approved Cost.
+                  {t('createCommissionOrder.howItWorksFormula')}
                 </span>{' '}
-                Profit is calculated by admin at approval and shown on your
-                earnings page afterwards.
+                {t('createCommissionOrder.howItWorksAfter')}
               </p>
             </div>
           </div>
@@ -220,16 +220,16 @@ export function CreateCommissionOrder() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <PackageSearch className="h-4 w-4 text-brand-gold" />
-                Requested Product / Service
+                {t('createCommissionOrder.sections.request')}
               </CardTitle>
               <CardDescription>
-                Describe the custom product or service the customer wants.
+                {t('createCommissionOrder.requestDesc')}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-2">
                 <Label htmlFor="requested">
-                  Requested Product / Service{' '}
+                  {t('createCommissionOrder.fields.requestedProduct')}{' '}
                   <span className="text-destructive">*</span>
                 </Label>
                 <Input
@@ -239,7 +239,7 @@ export function CreateCommissionOrder() {
                     setForm({ ...form, requestedProduct: e.target.value })
                   }
                   aria-invalid={!!formErrors.requestedProduct}
-                  placeholder="e.g. Custom Gold Necklace"
+                  placeholder={t('createCommissionOrder.fields.requestedProductPlaceholder')}
                 />
                 {formErrors.requestedProduct && (
                   <p className="text-xs text-destructive">
@@ -249,7 +249,7 @@ export function CreateCommissionOrder() {
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="description">
-                  Detailed Description <span className="text-destructive">*</span>
+                  {t('createCommissionOrder.fields.description')} <span className="text-destructive">*</span>
                 </Label>
                 <Textarea
                   id="description"
@@ -259,10 +259,10 @@ export function CreateCommissionOrder() {
                     setForm({ ...form, description: e.target.value })
                   }
                   aria-invalid={!!formErrors.description}
-                  placeholder="Provide as much detail as possible: specifications, materials, size, color, brand references, links, etc. Admin will use this to determine the actual cost."
+                  placeholder={t('createCommissionOrder.descriptionPlaceholderLong')}
                 />
                 <p className="text-xs text-muted-foreground">
-                  {form.description.trim().length} characters · minimum 10
+                  {t('createCommissionOrder.descriptionLength', { count: form.description.trim().length })}
                 </p>
                 {formErrors.description && (
                   <p className="text-xs text-destructive">
@@ -278,17 +278,17 @@ export function CreateCommissionOrder() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Wallet className="h-4 w-4 text-brand-gold" />
-                Pricing & Payment
+                {t('createCommissionOrder.sections.pricing')}
               </CardTitle>
               <CardDescription>
-                Set the selling price and payment method for the customer.
+                {t('createCommissionOrder.pricingDesc')}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="grid gap-2">
                   <Label htmlFor="selling-price">
-                    Selling Price (EGP) <span className="text-destructive">*</span>
+                    {t('createCommissionOrder.fields.sellingPrice')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="selling-price"
@@ -310,7 +310,7 @@ export function CreateCommissionOrder() {
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="shipping-fee">
-                    Shipping Fee (EGP) <span className="text-destructive">*</span>
+                    {t('createCommissionOrder.fields.shippingFee')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="shipping-fee"
@@ -336,7 +336,7 @@ export function CreateCommissionOrder() {
 
               {/* Payment Method */}
               <div className="grid gap-2">
-                <Label>Payment Method</Label>
+                <Label>{t('createCommissionOrder.fields.paymentMethod')}</Label>
                 <RadioGroup
                   value={form.paymentMethod}
                   onValueChange={(v) =>
@@ -358,11 +358,11 @@ export function CreateCommissionOrder() {
                       <div className="flex items-center gap-2">
                         <Banknote className="h-4 w-4 text-brand-gold" />
                         <span className="font-medium text-sm">
-                          Cash on Delivery
+                          {t('createProductOrder.fields.cod')}
                         </span>
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Customer pays the full amount in cash upon delivery.
+                        {t('createProductOrder.fields.codDesc')}
                       </p>
                     </div>
                   </Label>
@@ -383,10 +383,10 @@ export function CreateCommissionOrder() {
                     <div>
                       <div className="flex items-center gap-2">
                         <PiggyBank className="h-4 w-4 text-brand-gold" />
-                        <span className="font-medium text-sm">Deposit</span>
+                        <span className="font-medium text-sm">{t('createProductOrder.fields.deposit')}</span>
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Customer pays a deposit upfront; the rest on delivery.
+                        {t('createProductOrder.fields.depositDesc')}
                       </p>
                     </div>
                   </Label>
@@ -396,7 +396,7 @@ export function CreateCommissionOrder() {
               {form.paymentMethod === 'DEPOSIT' && (
                 <div className="grid gap-2 sm:max-w-sm">
                   <Label htmlFor="deposit-amount">
-                    Deposit Amount (EGP) <span className="text-destructive">*</span>
+                    {t('createCommissionOrder.fields.depositAmount')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="deposit-amount"
@@ -410,21 +410,15 @@ export function CreateCommissionOrder() {
                     placeholder="0"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Customer pays{' '}
-                    <span className="font-medium text-foreground">
-                      {formatEGP(da)}
-                    </span>{' '}
-                    now and{' '}
-                    <span className="font-medium text-foreground">
-                      {formatEGP(Math.max(remaining, 0))}
-                    </span>{' '}
-                    on delivery.
+                    {t('createCommissionOrder.depositCustomerPays', {
+                      now: formatEGP(da, locale),
+                      later: formatEGP(Math.max(remaining, 0), locale),
+                    })}
                   </p>
                   {depositTooHigh && (
                     <p className="text-xs text-destructive flex items-center gap-1">
                       <AlertCircle className="h-3 w-3" />
-                      Deposit cannot exceed the customer total (
-                      {formatEGP(customerTotal)}).
+                      {t('createCommissionOrder.depositTooHigh', { total: formatEGP(customerTotal, locale) })}
                     </p>
                   )}
                 </div>
@@ -437,17 +431,17 @@ export function CreateCommissionOrder() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <User className="h-4 w-4 text-brand-gold" />
-                Customer Data
+                {t('createCommissionOrder.customerData')}
               </CardTitle>
               <CardDescription>
-                Delivery information for this order.
+                {t('createCommissionOrder.customerDataDesc')}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="grid gap-2">
                   <Label htmlFor="cust-name">
-                    Customer Name <span className="text-destructive">*</span>
+                    {t('createProductOrder.fields.customerName')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="cust-name"
@@ -456,7 +450,7 @@ export function CreateCommissionOrder() {
                       setCustomer({ ...customer, name: e.target.value })
                     }
                     aria-invalid={!!customerErrors.name}
-                    placeholder="Khaled Mostafa"
+                    placeholder={t('createCommissionOrder.placeholderName')}
                   />
                   {customerErrors.name && (
                     <p className="text-xs text-destructive">
@@ -466,7 +460,7 @@ export function CreateCommissionOrder() {
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="cust-phone">
-                    Phone <span className="text-destructive">*</span>
+                    {t('createProductOrder.fields.customerPhone')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="cust-phone"
@@ -475,7 +469,8 @@ export function CreateCommissionOrder() {
                       setCustomer({ ...customer, phone: e.target.value })
                     }
                     aria-invalid={!!customerErrors.phone}
-                    placeholder="+201000111222"
+                    placeholder={t('createCommissionOrder.placeholderPhone')}
+                    dir="ltr"
                   />
                   {customerErrors.phone && (
                     <p className="text-xs text-destructive">
@@ -487,7 +482,7 @@ export function CreateCommissionOrder() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="grid gap-2">
-                  <Label htmlFor="cust-phone2">Secondary Phone (optional)</Label>
+                  <Label htmlFor="cust-phone2">{t('createProductOrder.fields.secondaryPhone')} ({t('common.optional')})</Label>
                   <Input
                     id="cust-phone2"
                     value={customer.secondaryPhone}
@@ -497,12 +492,13 @@ export function CreateCommissionOrder() {
                         secondaryPhone: e.target.value,
                       })
                     }
-                    placeholder="+201000111333"
+                    placeholder={t('createCommissionOrder.placeholderPhone2')}
+                    dir="ltr"
                   />
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="cust-gov">
-                    Governorate <span className="text-destructive">*</span>
+                    {t('createProductOrder.fields.governorate')} <span className="text-destructive">*</span>
                   </Label>
                   <Select
                     value={customer.governorate}
@@ -515,12 +511,12 @@ export function CreateCommissionOrder() {
                       className="w-full"
                       aria-invalid={!!customerErrors.governorate}
                     >
-                      <SelectValue placeholder="Select governorate" />
+                      <SelectValue placeholder={t('createCommissionOrder.selectGovernorate')} />
                     </SelectTrigger>
                     <SelectContent>
                       {GOVERNORATES.map((g) => (
                         <SelectItem key={g} value={g}>
-                          {g}
+                          {t('governorate.' + g)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -536,7 +532,7 @@ export function CreateCommissionOrder() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="grid gap-2">
                   <Label htmlFor="cust-city">
-                    City <span className="text-destructive">*</span>
+                    {t('createProductOrder.fields.city')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="cust-city"
@@ -545,7 +541,7 @@ export function CreateCommissionOrder() {
                       setCustomer({ ...customer, city: e.target.value })
                     }
                     aria-invalid={!!customerErrors.city}
-                    placeholder="Nasr City"
+                    placeholder={t('createCommissionOrder.placeholderCity')}
                   />
                   {customerErrors.city && (
                     <p className="text-xs text-destructive">
@@ -555,7 +551,7 @@ export function CreateCommissionOrder() {
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="cust-address">
-                    Address <span className="text-destructive">*</span>
+                    {t('createProductOrder.fields.address')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="cust-address"
@@ -564,7 +560,7 @@ export function CreateCommissionOrder() {
                       setCustomer({ ...customer, address: e.target.value })
                     }
                     aria-invalid={!!customerErrors.address}
-                    placeholder="Street, building, floor, apartment"
+                    placeholder={t('createCommissionOrder.placeholderAddress')}
                   />
                   {customerErrors.address && (
                     <p className="text-xs text-destructive">
@@ -575,7 +571,7 @@ export function CreateCommissionOrder() {
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="cust-notes">Notes (optional)</Label>
+                <Label htmlFor="cust-notes">{t('createProductOrder.fields.notes')} ({t('common.optional')})</Label>
                 <Textarea
                   id="cust-notes"
                   rows={3}
@@ -583,7 +579,7 @@ export function CreateCommissionOrder() {
                   onChange={(e) =>
                     setCustomer({ ...customer, notes: e.target.value })
                   }
-                  placeholder="Any special instructions for delivery, landmark, etc."
+                  placeholder={t('createCommissionOrder.placeholderNotes')}
                 />
               </div>
             </CardContent>
@@ -596,67 +592,66 @@ export function CreateCommissionOrder() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Receipt className="h-4 w-4 text-brand-gold" />
-                Order Summary
+                {t('createCommissionOrder.sections.summary')}
               </CardTitle>
               <CardDescription>
-                Review before submitting the request.
+                {t('createCommissionOrder.summaryDesc')}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Order Type</span>
+                <span className="text-muted-foreground">{t('createCommissionOrder.summary.orderType')}</span>
                 <Badge
                   variant="outline"
                   className="border-brand-gold/30 text-brand-gold"
                 >
-                  Commission
+                  {t('orderType.COMMISSION')}
                 </Badge>
               </div>
               <Separator />
               <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Selling Price</span>
-                <span className="font-medium">{formatEGP(sp)}</span>
+                <span className="text-muted-foreground">{t('createCommissionOrder.summary.sellingPrice')}</span>
+                <span className="font-medium" dir="ltr">{formatEGP(sp, locale)}</span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground flex items-center gap-1">
                   <Truck className="h-3.5 w-3.5" />
-                  Shipping Fee
+                  {t('createCommissionOrder.summary.shipping')}
                 </span>
-                <span className="font-medium">{formatEGP(sf)}</span>
+                <span className="font-medium" dir="ltr">{formatEGP(sf, locale)}</span>
               </div>
               <Separator />
               <div className="flex items-center justify-between text-sm">
-                <span className="font-medium">Customer Total</span>
-                <span className="font-semibold">{formatEGP(customerTotal)}</span>
+                <span className="font-medium">{t('createCommissionOrder.summary.total')}</span>
+                <span className="font-semibold" dir="ltr">{formatEGP(customerTotal, locale)}</span>
               </div>
               {form.paymentMethod === 'DEPOSIT' && (
                 <>
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Deposit</span>
-                    <span className="font-medium">{formatEGP(da)}</span>
+                    <span className="text-muted-foreground">{t('createCommissionOrder.summary.deposit')}</span>
+                    <span className="font-medium" dir="ltr">{formatEGP(da, locale)}</span>
                   </div>
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Remaining</span>
-                    <span className="font-medium">
-                      {formatEGP(Math.max(remaining, 0))}
+                    <span className="text-muted-foreground">{t('createCommissionOrder.summary.remaining')}</span>
+                    <span className="font-medium" dir="ltr">
+                      {formatEGP(Math.max(remaining, 0), locale)}
                     </span>
                   </div>
                 </>
               )}
               <Separator />
               <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Payment</span>
+                <span className="text-muted-foreground">{t('createCommissionOrder.summary.payment')}</span>
                 <span className="font-medium">
                   {form.paymentMethod === 'COD'
-                    ? 'Cash on Delivery'
-                    : 'Deposit'}
+                    ? t('paymentMethod.COD')
+                    : t('paymentMethod.DEPOSIT')}
                 </span>
               </div>
               <div className="rounded-md p-3 bg-brand-gold/5 border border-brand-gold/20 text-xs text-muted-foreground flex items-start gap-2">
                 <Sparkles className="h-3.5 w-3.5 mt-0.5 shrink-0 text-brand-gold" />
                 <span>
-                  Your profit will be calculated by admin at approval based on
-                  the actual cost they set.
+                  {t('createCommissionOrder.noteSummary')}
                 </span>
               </div>
               <Button
@@ -667,7 +662,7 @@ export function CreateCommissionOrder() {
                 {submitting && (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 )}
-                Submit Commission Request
+                {t('createCommissionOrder.submit')}
               </Button>
               <Button
                 variant="outline"
@@ -675,7 +670,7 @@ export function CreateCommissionOrder() {
                 onClick={() => setView('marketplace')}
                 disabled={submitting}
               >
-                Cancel
+                {t('common.cancel')}
               </Button>
             </CardContent>
           </Card>

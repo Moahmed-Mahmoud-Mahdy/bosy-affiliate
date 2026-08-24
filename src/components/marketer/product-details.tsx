@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Separator } from '@/components/ui/separator'
 import { toast } from 'sonner'
 import { useUIStore } from '@/stores/ui-store'
+import { useT } from '@/hooks/use-t'
 import { formatEGP, formatDate } from '@/lib/status-config'
 import {
   ArrowLeft,
@@ -78,6 +79,7 @@ function isOfferLive(offer: Offer): boolean {
 }
 
 export function ProductDetails() {
+  const { t, locale } = useT()
   const { params, setView } = useUIStore()
   const productId: string | undefined = params?.productId
 
@@ -98,7 +100,7 @@ export function ProductDetails() {
       const res = await fetch(`/api/products/${productId}`)
       if (!res.ok) {
         const data = await res.json()
-        throw new Error(data.error || 'Failed to load product')
+        throw new Error(data.error || t('productDetails.notFound'))
       }
       const data = await res.json()
       const p = data.product as Product
@@ -106,12 +108,12 @@ export function ProductDetails() {
       // default selling price = finalPrice (no profit yet) — user can raise
       setSellingPriceInput(String(p?.finalPrice ?? ''))
     } catch (e: any) {
-      toast.error(e.message || 'Failed to load product')
+      toast.error(e.message || t('productDetails.notFound'))
       setNotFound(true)
     } finally {
       setLoading(false)
     }
-  }, [productId])
+  }, [productId, t])
 
   useEffect(() => {
     loadProduct()
@@ -127,7 +129,7 @@ export function ProductDetails() {
     return (
       <div className="space-y-6">
         <Button variant="ghost" size="sm" disabled>
-          <ArrowLeft className="h-4 w-4" /> Back to Marketplace
+          <ArrowLeft className="h-4 w-4" /> {t('productDetails.backToMarketplace')}
         </Button>
         <div className="grid gap-6 lg:grid-cols-2">
           <Skeleton className="aspect-square w-full rounded-xl" />
@@ -151,17 +153,17 @@ export function ProductDetails() {
           size="sm"
           onClick={() => setView('marketplace')}
         >
-          <ArrowLeft className="h-4 w-4" /> Back to Marketplace
+          <ArrowLeft className="h-4 w-4" /> {t('productDetails.backToMarketplace')}
         </Button>
         <Card>
           <CardContent className="p-0">
             <EmptyState
               icon={Package}
-              title="Product not found"
-              description="This product may have been removed or is no longer available."
+              title={t('productDetails.notFound')}
+              description={t('productDetails.notFoundDesc')}
               action={
                 <Button onClick={() => setView('marketplace')}>
-                  Back to Marketplace
+                  {t('productDetails.backToMarketplace')}
                 </Button>
               }
             />
@@ -177,14 +179,14 @@ export function ProductDetails() {
         variant="ghost"
         size="sm"
         onClick={() => setView('marketplace')}
-        className="-ml-2"
+        className="-ms-2"
       >
-        <ArrowLeft className="h-4 w-4" /> Back to Marketplace
+        <ArrowLeft className="h-4 w-4" /> {t('productDetails.backToMarketplace')}
       </Button>
 
       <PageHeader
         title={product.name}
-        description={`Base price ${formatEGP(product.basePrice)} · Final price ${formatEGP(product.finalPrice)}`}
+        description={`${t('productDetails.basePrice')} ${formatEGP(product.basePrice, locale)} · ${t('productDetails.finalPrice')} ${formatEGP(product.finalPrice, locale)}`}
         icon={Package}
         action={
           <Button
@@ -193,7 +195,7 @@ export function ProductDetails() {
             }
             className="bg-brand-brown text-brand-cream hover:bg-brand-brown/90"
           >
-            <ShoppingBag className="h-4 w-4" /> Create Order
+            <ShoppingBag className="h-4 w-4" /> {t('productDetails.createOrder')}
           </Button>
         }
       />
@@ -214,16 +216,16 @@ export function ProductDetails() {
               </div>
             )}
             {product.featured && (
-              <div className="absolute top-3 left-3">
+              <div className="absolute top-3 start-3">
                 <Badge className="bg-brand-gold/95 text-brand-brown shadow-sm">
-                  <Star className="h-3 w-3 fill-current" /> Featured
+                  <Star className="h-3 w-3 fill-current" /> {t('common.featured')}
                 </Badge>
               </div>
             )}
             {product.discount > 0 && (
-              <div className="absolute top-3 right-3">
+              <div className="absolute top-3 end-3">
                 <Badge className="bg-brand-red text-white shadow-sm">
-                  Save {formatEGP(product.discount)}
+                  {t('productDetails.saveLabel', { value: formatEGP(product.discount, locale) })}
                 </Badge>
               </div>
             )}
@@ -240,7 +242,7 @@ export function ProductDetails() {
                       ? 'border-brand-gold'
                       : 'border-transparent hover:border-muted')
                   }
-                  aria-label={`View image ${idx + 1}`}
+                  aria-label={`${idx + 1}`}
                 >
                   <img
                     src={img}
@@ -269,22 +271,22 @@ export function ProductDetails() {
                   </Badge>
                 ) : (
                   <span className="text-xs text-muted-foreground">
-                    Uncategorized
+                    {t('marketplace.uncategorized')}
                   </span>
                 )}
                 <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                   <Eye className="h-3 w-3" />
-                  {product.views} views
+                  {t('productDetails.views', { count: product.views })}
                 </span>
                 <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                  Added {formatDate(product.createdAt)}
+                  {t('productDetails.addedOn', { date: formatDate(product.createdAt, locale) })}
                 </span>
               </div>
 
               <div>
-                <h2 className="text-lg font-semibold mb-1">Description</h2>
+                <h2 className="text-lg font-semibold mb-1">{t('productDetails.description')}</h2>
                 <p className="text-sm text-muted-foreground whitespace-pre-line">
-                  {product.description || 'No description available.'}
+                  {product.description || t('marketplace.noDescription')}
                 </p>
               </div>
 
@@ -292,25 +294,25 @@ export function ProductDetails() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-xs text-muted-foreground">Base price</p>
-                  <p className="text-lg font-semibold">
-                    {formatEGP(product.basePrice)}
+                  <p className="text-xs text-muted-foreground">{t('productDetails.basePrice')}</p>
+                  <p className="text-lg font-semibold" dir="ltr">
+                    {formatEGP(product.basePrice, locale)}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Discount</p>
-                  <p className="text-lg font-semibold">
+                  <p className="text-xs text-muted-foreground">{t('productDetails.discount')}</p>
+                  <p className="text-lg font-semibold" dir="ltr">
                     {product.discount > 0
-                      ? `- ${formatEGP(product.discount)}`
+                      ? `- ${formatEGP(product.discount, locale)}`
                       : '—'}
                   </p>
                 </div>
                 <div className="col-span-2">
                   <p className="text-xs text-muted-foreground">
-                    Final price (your cost)
+                    {t('productDetails.finalPriceHint')}
                   </p>
-                  <p className="text-2xl font-bold text-brand-gold">
-                    {formatEGP(product.finalPrice)}
+                  <p className="text-2xl font-bold text-brand-gold" dir="ltr">
+                    {formatEGP(product.finalPrice, locale)}
                   </p>
                 </div>
               </div>
@@ -322,12 +324,12 @@ export function ProductDetails() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Calculator className="h-4 w-4 text-brand-gold" />
-                Profit Calculator
+                {t('productDetails.profitCalculator')}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="grid gap-2">
-                <Label htmlFor="selling-price">Selling price (EGP)</Label>
+                <Label htmlFor="selling-price">{t('productDetails.sellingPrice')}</Label>
                 <Input
                   id="selling-price"
                   type="number"
@@ -335,14 +337,10 @@ export function ProductDetails() {
                   step="0.01"
                   value={sellingPriceInput}
                   onChange={(e) => setSellingPriceInput(e.target.value)}
-                  placeholder="Enter the price you will sell for"
+                  placeholder={t('productDetails.sellingPricePlaceholder')}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Selling price must be at least{' '}
-                  <span className="font-medium text-foreground">
-                    {formatEGP(finalPrice)}
-                  </span>{' '}
-                  (base price).
+                  {t('productDetails.sellingPriceHint', { price: formatEGP(finalPrice, locale) })}
                 </p>
               </div>
 
@@ -362,7 +360,7 @@ export function ProductDetails() {
                     }
                   />
                   <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                    Your estimated profit
+                    {t('productDetails.estimatedProfit')}
                   </span>
                 </div>
                 <p
@@ -372,12 +370,13 @@ export function ProductDetails() {
                       ? 'text-emerald-700 dark:text-emerald-400'
                       : 'text-muted-foreground')
                   }
+                  dir="ltr"
                 >
-                  {profitValid ? formatEGP(profit) : '—'}
+                  {profitValid ? formatEGP(profit, locale) : '—'}
                 </p>
                 {sellingPrice > 0 && !profitValid && (
                   <p className="text-xs text-destructive mt-1">
-                    Selling price must be ≥ {formatEGP(finalPrice)}.
+                    {t('productDetails.sellingPriceError', { price: formatEGP(finalPrice, locale) })}
                   </p>
                 )}
               </div>
@@ -388,7 +387,7 @@ export function ProductDetails() {
                   setView('create-product-order', { productId: product.id })
                 }
               >
-                <ShoppingBag className="h-4 w-4" /> Create Order for this Product
+                <ShoppingBag className="h-4 w-4" /> {t('productDetails.createOrderForProduct')}
               </Button>
             </CardContent>
           </Card>
@@ -401,7 +400,7 @@ export function ProductDetails() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Percent className="h-4 w-4 text-brand-gold" />
-              Active Offers
+              {t('productDetails.activeOffers')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -428,17 +427,17 @@ export function ProductDetails() {
                             : ''
                         }
                       >
-                        {live ? 'Live' : 'Scheduled / Ended'}
+                        {live ? t('productDetails.offerLive') : t('productDetails.offerScheduled')}
                       </Badge>
                     </div>
-                    <p className="text-xl font-bold text-brand-gold">
+                    <p className="text-xl font-bold text-brand-gold" dir="ltr">
                       {offer.discountType === 'PERCENTAGE'
-                        ? `${offer.discountValue}% OFF`
-                        : `${formatEGP(offer.discountValue)} OFF`}
+                        ? t('productDetails.offPercent', { value: offer.discountValue })
+                        : t('productDetails.offAmount', { value: formatEGP(offer.discountValue, locale) })}
                     </p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {formatDate(offer.startDate)} →{' '}
-                      {formatDate(offer.endDate)}
+                    <p className="text-xs text-muted-foreground mt-1" dir="ltr">
+                      {formatDate(offer.startDate, locale)} →{' '}
+                      {formatDate(offer.endDate, locale)}
                     </p>
                   </div>
                 )

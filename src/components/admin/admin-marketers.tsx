@@ -46,6 +46,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { toast } from 'sonner'
+import { useT } from '@/hooks/use-t'
 import { formatEGP, formatDate, formatDateTime } from '@/lib/status-config'
 import {
   Users,
@@ -111,15 +112,6 @@ interface MarketerDetailResponse {
   orders: OrderRef[]
 }
 
-const STATUS_OPTIONS = [
-  { value: 'all', label: 'All Statuses' },
-  { value: 'PENDING', label: 'Pending Review' },
-  { value: 'APPROVED', label: 'Approved' },
-  { value: 'ACTIVE', label: 'Active' },
-  { value: 'INACTIVE', label: 'Inactive' },
-  { value: 'REJECTED', label: 'Rejected' },
-]
-
 // ===== Helpers =====
 function getInitials(name: string): string {
   if (!name) return '?'
@@ -131,14 +123,8 @@ function getInitials(name: string): string {
     .join('')
 }
 
-function statusVariant(status: string): 'default' | 'gold' | 'success' | 'outline' {
-  if (status === 'APPROVED' || status === 'ACTIVE') return 'success'
-  if (status === 'PENDING') return 'gold'
-  if (status === 'REJECTED' || status === 'INACTIVE') return 'default'
-  return 'outline'
-}
-
 export function AdminMarketers() {
+  const { t, locale } = useT()
   const [loading, setLoading] = useState(true)
   const [marketers, setMarketers] = useState<MarketerListItem[]>([])
   const [statusFilter, setStatusFilter] = useState<string>('all')
@@ -153,8 +139,17 @@ export function AdminMarketers() {
 
   // Confirm dialog state
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [confirmAction, setConfirmAction] = useState<{ marketer: MarketerListItem; status: string; verb: string } | null>(null)
+  const [confirmAction, setConfirmAction] = useState<{ marketer: MarketerListItem; status: string; actionType: string } | null>(null)
   const [actionLoading, setActionLoading] = useState(false)
+
+  const STATUS_OPTIONS = useMemo(() => [
+    { value: 'all', label: t('admin.marketers.filter.all') },
+    { value: 'PENDING', label: t('admin.marketers.filter.pending') },
+    { value: 'APPROVED', label: t('admin.marketers.filter.approved') },
+    { value: 'ACTIVE', label: t('common.active') },
+    { value: 'INACTIVE', label: t('admin.marketers.filter.inactive') },
+    { value: 'REJECTED', label: t('admin.marketers.filter.rejected') },
+  ], [t])
 
   const fetchMarketers = useCallback(async () => {
     setLoading(true)
@@ -163,16 +158,16 @@ export function AdminMarketers() {
       if (statusFilter && statusFilter !== 'all') params.set('status', statusFilter)
       if (search) params.set('search', search)
       const res = await fetch(`/api/marketers?${params.toString()}`)
-      if (!res.ok) throw new Error('Failed to load marketers')
+      if (!res.ok) throw new Error(t('admin.marketers.loadFailed'))
       const data = await res.json()
       setMarketers(data.marketers ?? [])
     } catch (err) {
-      toast.error('Failed to load marketers')
+      toast.error(t('admin.marketers.loadFailed'))
       setMarketers([])
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, search])
+  }, [statusFilter, search, t])
 
   useEffect(() => {
     fetchMarketers()
@@ -189,21 +184,53 @@ export function AdminMarketers() {
     setDetailsOrders([])
     try {
       const res = await fetch(`/api/marketers/${marketer.id}`)
-      if (!res.ok) throw new Error('Failed to load details')
+      if (!res.ok) throw new Error(t('admin.marketers.loadDetailsFailed'))
       const data: MarketerDetailResponse = await res.json()
       setDetailsMarketer(data.marketer)
       setDetailsOrders(data.orders ?? [])
     } catch {
-      toast.error('Failed to load marketer details')
+      toast.error(t('admin.marketers.loadDetailsFailed'))
       setDetailsOpen(false)
     } finally {
       setDetailsLoading(false)
     }
   }
 
-  const requestAction = (marketer: MarketerListItem, status: string, verb: string) => {
-    setConfirmAction({ marketer, status, verb })
+  const requestAction = (marketer: MarketerListItem, status: string, actionType: string) => {
+    setConfirmAction({ marketer, status, actionType })
     setConfirmOpen(true)
+  }
+
+  const getActionLabel = (actionType: string) => {
+    switch (actionType) {
+      case 'approve':
+        return t('admin.marketers.actions.approve')
+      case 'reject':
+        return t('admin.marketers.actions.reject')
+      case 'activate':
+        return t('admin.marketers.actions.activate')
+      case 'deactivate':
+        return t('admin.marketers.actions.deactivate')
+      case 'reapprove':
+        return t('admin.marketers.actions.reapprove')
+      default:
+        return actionType
+    }
+  }
+
+  const getSuccessToastKey = (status: string) => {
+    switch (status) {
+      case 'APPROVED':
+        return t('admin.marketers.approved')
+      case 'REJECTED':
+        return t('admin.marketers.rejected')
+      case 'ACTIVE':
+        return t('admin.marketers.activated')
+      case 'INACTIVE':
+        return t('admin.marketers.deactivated')
+      default:
+        return t('admin.marketers.updateFailed')
+    }
   }
 
   const confirmActionExecute = async () => {
@@ -217,9 +244,9 @@ export function AdminMarketers() {
       })
       if (!res.ok) {
         const err = await res.json().catch(() => null)
-        throw new Error(err?.error || 'Failed to update marketer')
+        throw new Error(err?.error || t('admin.marketers.updateFailed'))
       }
-      toast.success(`${confirmAction.marketer.name} ${confirmAction.verb.toLowerCase()} successfully`)
+      toast.success(getSuccessToastKey(confirmAction.status))
       setConfirmOpen(false)
       setConfirmAction(null)
       // Refresh list (and details if open)
@@ -228,7 +255,7 @@ export function AdminMarketers() {
         openDetails(confirmAction.marketer)
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to update marketer')
+      toast.error(err instanceof Error ? err.message : t('admin.marketers.updateFailed'))
     } finally {
       setActionLoading(false)
     }
@@ -258,10 +285,10 @@ export function AdminMarketers() {
           variant="ghost"
           className="h-8 px-2 text-primary hover:bg-primary/10"
           onClick={() => openDetails(m)}
-          title="View details"
+          title={t('common.viewDetails')}
         >
           <Eye className="h-4 w-4" />
-          <span className="sr-only">View</span>
+          <span className="sr-only">{t('common.view')}</span>
         </Button>
 
         {m.status === 'PENDING' && (
@@ -269,17 +296,17 @@ export function AdminMarketers() {
             <Button
               size="sm"
               className="h-8 bg-emerald-600 px-3 text-white hover:bg-emerald-700"
-              onClick={() => requestAction(m, 'APPROVED', 'approved')}
+              onClick={() => requestAction(m, 'APPROVED', 'approve')}
             >
-              <Check className="h-3.5 w-3.5" /> Approve
+              <Check className="h-3.5 w-3.5" /> {t('admin.marketers.actions.approve')}
             </Button>
             <Button
               size="sm"
               variant="outline"
               className="h-8 border-brand-red/40 px-3 text-brand-red hover:bg-brand-red/5"
-              onClick={() => requestAction(m, 'REJECTED', 'rejected')}
+              onClick={() => requestAction(m, 'REJECTED', 'reject')}
             >
-              <X className="h-3.5 w-3.5" /> Reject
+              <X className="h-3.5 w-3.5" /> {t('admin.marketers.actions.reject')}
             </Button>
           </>
         )}
@@ -289,9 +316,9 @@ export function AdminMarketers() {
             size="sm"
             variant="outline"
             className="h-8 border-amber-400/60 px-3 text-amber-700 hover:bg-amber-50"
-            onClick={() => requestAction(m, 'INACTIVE', 'deactivated')}
+            onClick={() => requestAction(m, 'INACTIVE', 'deactivate')}
           >
-            <Power className="h-3.5 w-3.5" /> Deactivate
+            <Power className="h-3.5 w-3.5" /> {t('admin.marketers.actions.deactivate')}
           </Button>
         )}
 
@@ -299,9 +326,9 @@ export function AdminMarketers() {
           <Button
             size="sm"
             className="h-8 bg-emerald-600 px-3 text-white hover:bg-emerald-700"
-            onClick={() => requestAction(m, 'ACTIVE', 'activated')}
+            onClick={() => requestAction(m, 'ACTIVE', 'activate')}
           >
-            <Power className="h-3.5 w-3.5" /> Activate
+            <Power className="h-3.5 w-3.5" /> {t('admin.marketers.actions.activate')}
           </Button>
         )}
 
@@ -309,9 +336,9 @@ export function AdminMarketers() {
           <Button
             size="sm"
             className="h-8 bg-emerald-600 px-3 text-white hover:bg-emerald-700"
-            onClick={() => requestAction(m, 'APPROVED', 're-approved')}
+            onClick={() => requestAction(m, 'APPROVED', 'reapprove')}
           >
-            <UserCheck className="h-3.5 w-3.5" /> Re-approve
+            <UserCheck className="h-3.5 w-3.5" /> {t('admin.marketers.actions.reapprove')}
           </Button>
         )}
       </div>
@@ -321,8 +348,8 @@ export function AdminMarketers() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Marketers"
-        description="Manage affiliate marketers, review applications, and control account status."
+        title={t('admin.marketers.title')}
+        description={t('admin.marketers.subtitle')}
         icon={Users}
       />
 
@@ -337,26 +364,26 @@ export function AdminMarketers() {
           </>
         ) : (
           <>
-            <KpiCard title="Total Marketers" value={stats.total} icon={Users} subtitle="All registered" />
+            <KpiCard title={t('admin.kpi.totalMarketers')} value={stats.total} icon={Users} subtitle={t('admin.marketers.allRegistered')} />
             <KpiCard
-              title="Approved / Active"
+              title={t('admin.marketers.approvedActive')}
               value={stats.approvedActive}
               icon={CheckCircle2}
-              subtitle="Currently able to sell"
+              subtitle={t('admin.marketers.currentlyAble')}
             />
             <KpiCard
-              title="Pending Review"
+              title={t('admin.kpi.pendingReview')}
               value={stats.pending}
               icon={Clock}
               variant="gold"
-              subtitle="Awaiting approval"
+              subtitle={t('admin.kpi.pendingMarketersSub')}
             />
             <KpiCard
-              title="Rejected"
+              title={t('admin.kpi.rejected')}
               value={stats.rejected}
               icon={XCircle}
               variant="red"
-              subtitle="Declined applications"
+              subtitle={t('admin.marketers.declinedApplications')}
             />
           </>
         )}
@@ -368,27 +395,27 @@ export function AdminMarketers() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1">
               <Label htmlFor="search-marketers" className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                Search
+                {t('common.search')}
               </Label>
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="search-marketers"
-                  placeholder="Name, email or phone…"
+                  placeholder={t('admin.marketers.searchPlaceholder')}
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') handleSearchSubmit()
                   }}
-                  className="pl-9"
+                  className="ps-9"
                 />
               </div>
             </div>
             <div className="w-full sm:w-56">
-              <Label className="mb-1.5 block text-xs font-medium text-muted-foreground">Status</Label>
+              <Label className="mb-1.5 block text-xs font-medium text-muted-foreground">{t('common.status')}</Label>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="All statuses" />
+                  <SelectValue placeholder={t('admin.marketers.filter.all')} />
                 </SelectTrigger>
                 <SelectContent>
                   {STATUS_OPTIONS.map((opt) => (
@@ -401,7 +428,7 @@ export function AdminMarketers() {
             </div>
             <div className="flex gap-2">
               <Button onClick={handleSearchSubmit} className="bg-brand-brown text-brand-cream hover:bg-brand-brown/90">
-                <Search className="h-4 w-4" /> Filter
+                <Search className="h-4 w-4" /> {t('common.filter')}
               </Button>
               {(search || statusFilter !== 'all') && (
                 <Button
@@ -412,7 +439,7 @@ export function AdminMarketers() {
                     setStatusFilter('all')
                   }}
                 >
-                  Reset
+                  {t('common.reset')}
                 </Button>
               )}
             </div>
@@ -432,11 +459,11 @@ export function AdminMarketers() {
           ) : marketers.length === 0 ? (
             <EmptyState
               icon={Users}
-              title="No marketers found"
+              title={t('admin.marketers.noMarketers')}
               description={
                 search || statusFilter !== 'all'
-                  ? 'No marketers match your current filters. Try adjusting your search.'
-                  : 'There are no registered marketers yet.'
+                  ? t('admin.marketers.noMarketersFiltered')
+                  : t('admin.marketers.noMarketersYet')
               }
               action={
                 search || statusFilter !== 'all' ? (
@@ -448,7 +475,7 @@ export function AdminMarketers() {
                       setStatusFilter('all')
                     }}
                   >
-                    Clear filters
+                    {t('common.clearFilters')}
                   </Button>
                 ) : undefined
               }
@@ -458,16 +485,16 @@ export function AdminMarketers() {
               <Table>
                 <TableHeader className="sticky top-0 z-10 bg-card">
                   <TableRow>
-                    <TableHead>Marketer</TableHead>
-                    <TableHead className="hidden md:table-cell">Phone</TableHead>
-                    <TableHead className="hidden lg:table-cell">Location</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="hidden sm:table-cell text-center">Orders</TableHead>
-                    <TableHead className="hidden md:table-cell text-center">Completed</TableHead>
-                    <TableHead className="text-right">Earnings</TableHead>
-                    <TableHead className="hidden lg:table-cell text-right">Available</TableHead>
-                    <TableHead className="hidden xl:table-cell">Joined</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead>{t('admin.marketers.col.marketer')}</TableHead>
+                    <TableHead className="hidden md:table-cell">{t('admin.marketers.col.phone')}</TableHead>
+                    <TableHead className="hidden lg:table-cell">{t('admin.marketers.col.location')}</TableHead>
+                    <TableHead>{t('common.status')}</TableHead>
+                    <TableHead className="hidden sm:table-cell text-center">{t('admin.marketers.col.totalOrders')}</TableHead>
+                    <TableHead className="hidden md:table-cell text-center">{t('admin.marketers.col.completed')}</TableHead>
+                    <TableHead className="text-end">{t('admin.marketers.col.earnings')}</TableHead>
+                    <TableHead className="hidden lg:table-cell text-end">{t('admin.marketers.col.available')}</TableHead>
+                    <TableHead className="hidden xl:table-cell">{t('admin.marketers.col.joined')}</TableHead>
+                    <TableHead className="text-end">{t('common.actions')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -485,19 +512,19 @@ export function AdminMarketers() {
                           </Avatar>
                           <div className="min-w-0">
                             <p className="truncate font-medium">{m.name}</p>
-                            <p className="truncate text-xs text-muted-foreground">{m.email}</p>
+                            <p className="truncate text-xs text-muted-foreground" dir="ltr">{m.email}</p>
                           </div>
                         </div>
                       </TableCell>
                       <TableCell className="hidden md:table-cell">
-                        <span className="text-sm">{m.phone || '—'}</span>
+                        <span className="text-sm" dir="ltr">{m.phone || '—'}</span>
                       </TableCell>
                       <TableCell className="hidden lg:table-cell">
                         {m.governorate || m.city ? (
                           <div className="flex items-center gap-1 text-sm text-muted-foreground">
                             <MapPin className="h-3.5 w-3.5 shrink-0" />
                             <span className="truncate">
-                              {[m.city, m.governorate].filter(Boolean).join(', ')}
+                              {[m.city, m.governorate ? t('governorate.' + m.governorate) : null].filter(Boolean).join(', ')}
                             </span>
                           </div>
                         ) : (
@@ -513,18 +540,18 @@ export function AdminMarketers() {
                       <TableCell className="hidden md:table-cell text-center">
                         <span className="text-emerald-700">{m.completedOrders}</span>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end" dir="ltr">
                         <span className="font-medium">
-                          {formatEGP(m.wallet?.totalEarnings ?? 0)}
+                          {formatEGP(m.wallet?.totalEarnings ?? 0, locale)}
                         </span>
                       </TableCell>
-                      <TableCell className="hidden lg:table-cell text-right">
+                      <TableCell className="hidden lg:table-cell text-end" dir="ltr">
                         <span className="text-primary font-medium">
-                          {formatEGP(m.wallet?.availableBalance ?? 0)}
+                          {formatEGP(m.wallet?.availableBalance ?? 0, locale)}
                         </span>
                       </TableCell>
                       <TableCell className="hidden xl:table-cell text-sm text-muted-foreground">
-                        {formatDate(m.createdAt)}
+                        {formatDate(m.createdAt, locale)}
                       </TableCell>
                       <TableCell>{renderRowActions(m)}</TableCell>
                     </TableRow>
@@ -546,10 +573,12 @@ export function AdminMarketers() {
                   {detailsMarketer ? getInitials(detailsMarketer.name) : '…'}
                 </AvatarFallback>
               </Avatar>
-              <span>{detailsMarketer?.name ?? 'Loading…'}</span>
+              <span>{detailsMarketer?.name ?? t('admin.marketers.loadingShort')}</span>
             </DialogTitle>
             <DialogDescription>
-              {detailsMarketer ? `Marketer details · Joined ${formatDate(detailsMarketer.createdAt)}` : 'Loading marketer details…'}
+              {detailsMarketer
+                ? t('admin.marketers.marketerDetailsJoined', { date: formatDate(detailsMarketer.createdAt, locale) })
+                : t('admin.marketers.loadingDetails')}
             </DialogDescription>
           </DialogHeader>
 
@@ -566,7 +595,7 @@ export function AdminMarketers() {
                 <MarketerStatusBadge status={detailsMarketer.status} />
                 {detailsMarketer.updatedAt && (
                   <span className="text-xs text-muted-foreground">
-                    Last updated {formatDateTime(detailsMarketer.updatedAt)}
+                    {t('admin.marketers.lastUpdated', { date: formatDateTime(detailsMarketer.updatedAt, locale) })}
                   </span>
                 )}
               </div>
@@ -577,30 +606,30 @@ export function AdminMarketers() {
                   <div className="flex items-start gap-2">
                     <Mail className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-muted-foreground">Email</p>
-                      <p className="truncate text-sm">{detailsMarketer.email}</p>
+                      <p className="text-xs font-medium text-muted-foreground">{t('common.email')}</p>
+                      <p className="truncate text-sm" dir="ltr">{detailsMarketer.email}</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-2">
                     <Phone className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                     <div>
-                      <p className="text-xs font-medium text-muted-foreground">Phone</p>
-                      <p className="text-sm">{detailsMarketer.phone || '—'}</p>
+                      <p className="text-xs font-medium text-muted-foreground">{t('common.phone')}</p>
+                      <p className="text-sm" dir="ltr">{detailsMarketer.phone || '—'}</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-2">
                     <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                     <div>
-                      <p className="text-xs font-medium text-muted-foreground">Location</p>
+                      <p className="text-xs font-medium text-muted-foreground">{t('admin.marketers.col.location')}</p>
                       <p className="text-sm">
-                        {[detailsMarketer.city, detailsMarketer.governorate].filter(Boolean).join(', ') || '—'}
+                        {[detailsMarketer.city, detailsMarketer.governorate ? t('governorate.' + detailsMarketer.governorate) : null].filter(Boolean).join(', ') || '—'}
                       </p>
                     </div>
                   </div>
                   <div className="flex items-start gap-2 sm:col-span-2">
                     <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-muted-foreground">Address</p>
+                      <p className="text-xs font-medium text-muted-foreground">{t('admin.orders.fields.address')}</p>
                       <p className="text-sm">{detailsMarketer.address || '—'}</p>
                     </div>
                   </div>
@@ -612,24 +641,24 @@ export function AdminMarketers() {
                 <CardContent className="p-4">
                   <div className="mb-3 flex items-center gap-2">
                     <Wallet className="h-4 w-4 text-primary" />
-                    <h3 className="text-sm font-semibold">Wallet Breakdown</h3>
+                    <h3 className="text-sm font-semibold">{t('admin.marketers.walletBreakdown')}</h3>
                   </div>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <div>
-                      <p className="text-xs text-muted-foreground">Total Earnings</p>
-                      <p className="text-sm font-semibold">{formatEGP(detailsMarketer.wallet?.totalEarnings ?? 0)}</p>
+                      <p className="text-xs text-muted-foreground">{t('wallet.totalEarnings')}</p>
+                      <p className="text-sm font-semibold" dir="ltr">{formatEGP(detailsMarketer.wallet?.totalEarnings ?? 0, locale)}</p>
                     </div>
                     <div>
-                      <p className="text-xs text-muted-foreground">Pending</p>
-                      <p className="text-sm font-semibold text-amber-700">{formatEGP(detailsMarketer.wallet?.pendingEarnings ?? 0)}</p>
+                      <p className="text-xs text-muted-foreground">{t('admin.marketers.pendingShort')}</p>
+                      <p className="text-sm font-semibold text-amber-700" dir="ltr">{formatEGP(detailsMarketer.wallet?.pendingEarnings ?? 0, locale)}</p>
                     </div>
                     <div>
-                      <p className="text-xs text-muted-foreground">Available</p>
-                      <p className="text-sm font-semibold text-emerald-700">{formatEGP(detailsMarketer.wallet?.availableBalance ?? 0)}</p>
+                      <p className="text-xs text-muted-foreground">{t('admin.marketers.availableShort')}</p>
+                      <p className="text-sm font-semibold text-emerald-700" dir="ltr">{formatEGP(detailsMarketer.wallet?.availableBalance ?? 0, locale)}</p>
                     </div>
                     <div>
-                      <p className="text-xs text-muted-foreground">Withdrawn</p>
-                      <p className="text-sm font-semibold">{formatEGP(detailsMarketer.wallet?.withdrawnAmount ?? 0)}</p>
+                      <p className="text-xs text-muted-foreground">{t('admin.marketers.withdrawnShort')}</p>
+                      <p className="text-sm font-semibold" dir="ltr">{formatEGP(detailsMarketer.wallet?.withdrawnAmount ?? 0, locale)}</p>
                     </div>
                   </div>
                 </CardContent>
@@ -641,48 +670,48 @@ export function AdminMarketers() {
                   <div className="mb-3 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <ShoppingCart className="h-4 w-4 text-muted-foreground" />
-                      <h3 className="text-sm font-semibold">Orders</h3>
+                      <h3 className="text-sm font-semibold">{t('admin.marketers.details.orders')}</h3>
                     </div>
                     <Badge variant="secondary" className="font-mono text-xs">
-                      {detailsOrders.length} total
+                      {detailsOrders.length} {t('common.total').toLowerCase()}
                     </Badge>
                   </div>
 
                   {detailsOrders.length === 0 ? (
                     <p className="py-6 text-center text-sm text-muted-foreground">
-                      This marketer has no orders yet.
+                      {t('admin.marketers.noOrdersYet')}
                     </p>
                   ) : (
                     <div className="max-h-72 overflow-y-auto rounded-md border">
                       <Table>
                         <TableHeader className="sticky top-0 z-10 bg-muted/50">
                           <TableRow>
-                            <TableHead className="text-xs">Order #</TableHead>
-                            <TableHead className="text-xs">Type</TableHead>
-                            <TableHead className="text-xs">Status</TableHead>
-                            <TableHead className="text-xs text-right">Profit</TableHead>
-                            <TableHead className="text-xs">Date</TableHead>
+                            <TableHead className="text-xs">{t('admin.orders.col.orderNumber')}</TableHead>
+                            <TableHead className="text-xs">{t('common.type')}</TableHead>
+                            <TableHead className="text-xs">{t('common.status')}</TableHead>
+                            <TableHead className="text-xs text-end">{t('common.profit')}</TableHead>
+                            <TableHead className="text-xs">{t('common.date')}</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
                           {detailsOrders.map((o) => (
                             <TableRow key={o.id}>
-                              <TableCell className="font-mono text-xs">
+                              <TableCell className="font-mono text-xs" dir="ltr">
                                 #{o.orderNumber || o.id.slice(-6).toUpperCase()}
                               </TableCell>
                               <TableCell>
                                 <Badge variant="outline" className="text-xs">
-                                  {o.orderType === 'COMMISSION' ? 'COMM' : 'PROD'}
+                                  {t('orderType.' + o.orderType + '.short')}
                                 </Badge>
                               </TableCell>
                               <TableCell>
                                 <OrderStatusBadge status={o.orderStatus} />
                               </TableCell>
-                              <TableCell className="text-right text-sm font-medium text-emerald-700">
-                                {formatEGP(o.marketerProfit ?? 0)}
+                              <TableCell className="text-end text-sm font-medium text-emerald-700" dir="ltr">
+                                {formatEGP(o.marketerProfit ?? 0, locale)}
                               </TableCell>
                               <TableCell className="text-xs text-muted-foreground">
-                                {formatDate(o.createdAt)}
+                                {formatDate(o.createdAt, locale)}
                               </TableCell>
                             </TableRow>
                           ))}
@@ -696,7 +725,7 @@ export function AdminMarketers() {
               {/* Action footer */}
               <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
                 <Button variant="outline" onClick={() => setDetailsOpen(false)}>
-                  Close
+                  {t('common.close')}
                 </Button>
                 {detailsMarketer.status === 'PENDING' && (
                   <>
@@ -705,19 +734,19 @@ export function AdminMarketers() {
                       className="border-brand-red/40 text-brand-red hover:bg-brand-red/5"
                       onClick={() => {
                         setDetailsOpen(false)
-                        requestAction(detailsMarketer, 'REJECTED', 'rejected')
+                        requestAction(detailsMarketer, 'REJECTED', 'reject')
                       }}
                     >
-                      <UserX className="h-4 w-4" /> Reject
+                      <UserX className="h-4 w-4" /> {t('admin.marketers.actions.reject')}
                     </Button>
                     <Button
                       className="bg-emerald-600 text-white hover:bg-emerald-700"
                       onClick={() => {
                         setDetailsOpen(false)
-                        requestAction(detailsMarketer, 'APPROVED', 'approved')
+                        requestAction(detailsMarketer, 'APPROVED', 'approve')
                       }}
                     >
-                      <UserCheck className="h-4 w-4" /> Approve Marketer
+                      <UserCheck className="h-4 w-4" /> {t('admin.marketers.approveMarketer')}
                     </Button>
                   </>
                 )}
@@ -727,10 +756,10 @@ export function AdminMarketers() {
                     className="border-amber-400/60 text-amber-700 hover:bg-amber-50"
                     onClick={() => {
                       setDetailsOpen(false)
-                      requestAction(detailsMarketer, 'INACTIVE', 'deactivated')
+                      requestAction(detailsMarketer, 'INACTIVE', 'deactivate')
                     }}
                   >
-                    <Power className="h-4 w-4" /> Deactivate
+                    <Power className="h-4 w-4" /> {t('admin.marketers.actions.deactivate')}
                   </Button>
                 )}
                 {detailsMarketer.status === 'INACTIVE' && (
@@ -738,10 +767,10 @@ export function AdminMarketers() {
                     className="bg-emerald-600 text-white hover:bg-emerald-700"
                     onClick={() => {
                       setDetailsOpen(false)
-                      requestAction(detailsMarketer, 'ACTIVE', 'activated')
+                      requestAction(detailsMarketer, 'ACTIVE', 'activate')
                     }}
                   >
-                    <Power className="h-4 w-4" /> Activate
+                    <Power className="h-4 w-4" /> {t('admin.marketers.actions.activate')}
                   </Button>
                 )}
                 {detailsMarketer.status === 'REJECTED' && (
@@ -749,10 +778,10 @@ export function AdminMarketers() {
                     className="bg-emerald-600 text-white hover:bg-emerald-700"
                     onClick={() => {
                       setDetailsOpen(false)
-                      requestAction(detailsMarketer, 'APPROVED', 're-approved')
+                      requestAction(detailsMarketer, 'APPROVED', 'reapprove')
                     }}
                   >
-                    <UserCheck className="h-4 w-4" /> Re-approve
+                    <UserCheck className="h-4 w-4" /> {t('admin.marketers.actions.reapprove')}
                   </Button>
                 )}
               </div>
@@ -772,26 +801,28 @@ export function AdminMarketers() {
               {confirmAction?.status === 'APPROVED' && <CheckCircle2 className="h-5 w-5 text-emerald-600" />}
               {confirmAction?.status === 'ACTIVE' && <Power className="h-5 w-5 text-emerald-600" />}
               {confirmAction?.status === 'INACTIVE' && <Power className="h-5 w-5 text-amber-600" />}
-              Confirm {confirmAction?.verb}
+              {confirmAction && t('admin.marketers.confirmVerb', { verb: getActionLabel(confirmAction.actionType) })}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirmAction && (
                 <>
-                  Are you sure you want to <strong className="text-foreground">{confirmAction.verb.toLowerCase()}</strong>{' '}
-                  <strong className="text-foreground">{confirmAction.marketer.name}</strong>?
+                  {t('admin.marketers.confirmActionQuestion', {
+                    verb: getActionLabel(confirmAction.actionType).toLowerCase(),
+                    name: confirmAction.marketer.name,
+                  })}
                   {confirmAction.status === 'REJECTED' && (
                     <span className="mt-2 block text-brand-red">
-                      The marketer will be notified that their application was rejected.
+                      {t('admin.marketers.rejectNotice')}
                     </span>
                   )}
                   {confirmAction.status === 'APPROVED' && (
                     <span className="mt-2 block text-emerald-700">
-                      The marketer will be notified and can start creating orders immediately.
+                      {t('admin.marketers.approveNotice')}
                     </span>
                   )}
                   {confirmAction.status === 'INACTIVE' && (
                     <span className="mt-2 block text-amber-700">
-                      The marketer will not be able to log in or create new orders until reactivated.
+                      {t('admin.marketers.deactivateNotice')}
                     </span>
                   )}
                 </>
@@ -799,7 +830,7 @@ export function AdminMarketers() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={actionLoading}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={actionLoading}>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault()
@@ -816,10 +847,10 @@ export function AdminMarketers() {
             >
               {actionLoading ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Processing…
+                  <Loader2 className="me-2 h-4 w-4 animate-spin" /> {t('common.processing')}
                 </>
               ) : (
-                <>Confirm {confirmAction?.verb}</>
+                <>{confirmAction && t('admin.marketers.confirmVerb', { verb: getActionLabel(confirmAction.actionType) })}</>
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

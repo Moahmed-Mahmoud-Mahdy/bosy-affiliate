@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/select'
 import { toast } from 'sonner'
 import { useAuthStore, type AuthUser } from '@/stores/auth-store'
+import { useT } from '@/hooks/use-t'
 import { GOVERNORATES } from '@/lib/status-config'
 import {
   User,
@@ -65,21 +66,13 @@ interface PasswordForm {
 }
 
 const APPROVAL_FLOW_STEPS = [
-  {
-    label: 'Submit Application',
-    description: 'You complete registration with your contact info and location.',
-  },
-  {
-    label: 'Admin Review',
-    description: 'Our team verifies your details and ensures your information is complete.',
-  },
-  {
-    label: 'Approval',
-    description: 'Once approved, you can start placing orders and earning commissions.',
-  },
+  { titleKey: 'profile.step1Title', descKey: 'profile.step1DescLong' },
+  { titleKey: 'profile.step2Title', descKey: 'profile.step2DescLong' },
+  { titleKey: 'profile.step3Title', descKey: 'profile.step3DescLong' },
 ]
 
 export function MarketerProfile() {
+  const { t } = useT()
   const { user, setUser, loading } = useAuthStore()
 
   // Local form state — initialized lazily from the persisted auth store.
@@ -121,8 +114,8 @@ export function MarketerProfile() {
       }
       setUser(updated)
       setSaving(false)
-      toast.success('Profile updated (demo)', {
-        description: 'Saved locally to your session. In production, changes sync to the admin database.',
+      toast.success(t('profile.updatedDemo'), {
+        description: t('profile.updatedDemoDesc'),
       })
     }, 500)
   }
@@ -138,16 +131,16 @@ export function MarketerProfile() {
   // Password validation
   const pwdErrors: { field: keyof PasswordForm; message: string }[] = []
   if (pwd.next && pwd.next.length < 8) {
-    pwdErrors.push({ field: 'next', message: 'Password must be at least 8 characters.' })
+    pwdErrors.push({ field: 'next', message: t('profile.pwdMinLength') })
   }
   if (pwd.next && !/[A-Za-z]/.test(pwd.next)) {
-    pwdErrors.push({ field: 'next', message: 'Include at least one letter.' })
+    pwdErrors.push({ field: 'next', message: t('profile.pwdLetter') })
   }
   if (pwd.next && !/\d/.test(pwd.next)) {
-    pwdErrors.push({ field: 'next', message: 'Include at least one number.' })
+    pwdErrors.push({ field: 'next', message: t('profile.pwdNumber') })
   }
   if (pwd.confirm && pwd.next !== pwd.confirm) {
-    pwdErrors.push({ field: 'confirm', message: 'Passwords do not match.' })
+    pwdErrors.push({ field: 'confirm', message: t('profile.pwdNoMatch') })
   }
 
   const pwdValid =
@@ -163,8 +156,8 @@ export function MarketerProfile() {
     setTimeout(() => {
       setSavingPwd(false)
       setPwd({ current: '', next: '', confirm: '' })
-      toast.success('Password updated (demo)', {
-        description: 'In production this would call /api/auth/change-password.',
+      toast.success(t('profile.pwdUpdatedDemo'), {
+        description: t('profile.pwdUpdatedDemoDesc'),
       })
     }, 500)
   }
@@ -173,7 +166,7 @@ export function MarketerProfile() {
   if (loading && !user) {
     return (
       <div className="space-y-6">
-        <PageHeader title="My Profile" description="Manage your account details and credentials." icon={User} />
+        <PageHeader title={t('profile.title')} description={t('profile.subtitle')} icon={User} />
         <Skeleton className="h-32" />
         <Skeleton className="h-64" />
       </div>
@@ -183,13 +176,13 @@ export function MarketerProfile() {
   if (!user) {
     return (
       <div className="space-y-6">
-        <PageHeader title="My Profile" description="Manage your account details and credentials." icon={User} />
+        <PageHeader title={t('profile.title')} description={t('profile.subtitle')} icon={User} />
         <Card>
           <CardContent className="p-0">
             <EmptyState
               icon={AlertCircle}
-              title="Unable to load profile"
-              description="We couldn't load your account information. Please try logging in again."
+              title={t('profile.unableToLoad')}
+              description={t('profile.unableToLoadDesc')}
             />
           </CardContent>
         </Card>
@@ -200,8 +193,8 @@ export function MarketerProfile() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="My Profile"
-        description="Manage your account details and credentials."
+        title={t('profile.title')}
+        description={t('profile.subtitle')}
         icon={User}
         action={
           <Button
@@ -211,11 +204,11 @@ export function MarketerProfile() {
           >
             {saving ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving…
+                <Loader2 className="me-2 h-4 w-4 animate-spin" /> {t('profile.saving')}
               </>
             ) : (
               <>
-                <Save className="mr-2 h-4 w-4" /> Save changes
+                <Save className="me-2 h-4 w-4" /> {t('profile.save')}
               </>
             )}
           </Button>
@@ -238,12 +231,12 @@ export function MarketerProfile() {
               </div>
               <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
                 <Mail className="h-3.5 w-3.5" />
-                {user.email}
+                <span dir="ltr">{user.email}</span>
               </p>
               {user.role === 'MARKETER' && (
                 <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                   <Calendar className="h-3 w-3" />
-                  Marketer account · Role {user.role}
+                  {t('profile.marketerAccountRole', { role: user.role })}
                 </p>
               )}
             </div>
@@ -257,50 +250,51 @@ export function MarketerProfile() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <User className="h-4 w-4 text-primary" />
-              Personal Information
+              {t('profile.sections.personalInfo')}
             </CardTitle>
-            <CardDescription>Update your name and contact number.</CardDescription>
+            <CardDescription>{t('profile.personalInfoDesc')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="profile-name">Full Name</Label>
+              <Label htmlFor="profile-name">{t('profile.fields.fullName')}</Label>
               <div className="relative">
-                <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <User className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="profile-name"
                   value={form.name}
                   onChange={(e) => update('name', e.target.value)}
-                  className="pl-9"
-                  placeholder="Your full name"
+                  className="ps-9"
+                  placeholder={t('profile.fullNamePlaceholder')}
                 />
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="profile-email">Email</Label>
+              <Label htmlFor="profile-email">{t('profile.fields.email')}</Label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Mail className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="profile-email"
                   value={user.email}
                   readOnly
                   disabled
-                  className="cursor-not-allowed bg-muted/50 pl-9 text-muted-foreground"
+                  className="cursor-not-allowed bg-muted/50 ps-9 text-muted-foreground"
                 />
               </div>
               <p className="text-xs text-muted-foreground">
-                Email cannot be changed. Contact support if it needs updating.
+                {t('profile.emailCannotChange')}
               </p>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="profile-phone">Phone Number</Label>
+              <Label htmlFor="profile-phone">{t('profile.phoneNumber')}</Label>
               <div className="relative">
-                <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Phone className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="profile-phone"
                   value={form.phone}
                   onChange={(e) => update('phone', e.target.value)}
-                  className="pl-9"
-                  placeholder="01xxxxxxxxx"
+                  className="ps-9"
+                  placeholder={t('profile.phonePlaceholder')}
+                  dir="ltr"
                 />
               </div>
             </div>
@@ -311,48 +305,48 @@ export function MarketerProfile() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <MapPin className="h-4 w-4 text-primary" />
-              Location
+              {t('profile.sections.location')}
             </CardTitle>
-            <CardDescription>Your shipping address details.</CardDescription>
+            <CardDescription>{t('profile.locationDesc')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="profile-governorate">Governorate</Label>
+              <Label htmlFor="profile-governorate">{t('profile.fields.governorate')}</Label>
               <Select
                 value={form.governorate || 'none'}
                 onValueChange={(v) => update('governorate', v === 'none' ? '' : v)}
               >
                 <SelectTrigger id="profile-governorate" className="w-full">
-                  <SelectValue placeholder="Select governorate" />
+                  <SelectValue placeholder={t('profile.selectGovernorate')} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none" disabled>
-                    Select governorate
+                    {t('profile.selectGovernorate')}
                   </SelectItem>
                   {GOVERNORATES.map((g) => (
                     <SelectItem key={g} value={g}>
-                      {g}
+                      {t('governorate.' + g)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="profile-city">City</Label>
+              <Label htmlFor="profile-city">{t('profile.fields.city')}</Label>
               <Input
                 id="profile-city"
                 value={form.city}
                 onChange={(e) => update('city', e.target.value)}
-                placeholder="e.g. Maadi, Nasr City"
+                placeholder={t('profile.cityPlaceholder')}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="profile-address">Address</Label>
+              <Label htmlFor="profile-address">{t('profile.fields.address')}</Label>
               <Input
                 id="profile-address"
                 value={form.address}
                 onChange={(e) => update('address', e.target.value)}
-                placeholder="Street name, building, floor, apartment"
+                placeholder={t('profile.addressPlaceholder')}
               />
             </div>
           </CardContent>
@@ -364,72 +358,75 @@ export function MarketerProfile() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Lock className="h-4 w-4 text-primary" />
-            Change Password
+            {t('profile.sections.changePassword')}
           </CardTitle>
           <CardDescription>
-            Choose a strong password — at least 8 characters with a letter and a number.
+            {t('profile.pwdDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="space-y-1.5">
-              <Label htmlFor="pwd-current">Current Password</Label>
+              <Label htmlFor="pwd-current">{t('profile.fields.currentPassword')}</Label>
               <div className="relative">
                 <Input
                   id="pwd-current"
                   type={showCurrent ? 'text' : 'password'}
                   value={pwd.current}
                   onChange={(e) => setPwd((p) => ({ ...p, current: e.target.value }))}
-                  className="pr-9"
+                  className="pe-9"
                   placeholder="••••••••"
+                  dir="ltr"
                 />
                 <button
                   type="button"
                   onClick={() => setShowCurrent((v) => !v)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
-                  aria-label={showCurrent ? 'Hide password' : 'Show password'}
+                  className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                  aria-label={showCurrent ? t('profile.hidePassword') : t('profile.showPassword')}
                 >
                   {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="pwd-new">New Password</Label>
+              <Label htmlFor="pwd-new">{t('profile.fields.newPassword')}</Label>
               <div className="relative">
                 <Input
                   id="pwd-new"
                   type={showNext ? 'text' : 'password'}
                   value={pwd.next}
                   onChange={(e) => setPwd((p) => ({ ...p, next: e.target.value }))}
-                  className="pr-9"
+                  className="pe-9"
                   placeholder="••••••••"
+                  dir="ltr"
                 />
                 <button
                   type="button"
                   onClick={() => setShowNext((v) => !v)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
-                  aria-label={showNext ? 'Hide password' : 'Show password'}
+                  className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                  aria-label={showNext ? t('profile.hidePassword') : t('profile.showPassword')}
                 >
                   {showNext ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="pwd-confirm">Confirm New Password</Label>
+              <Label htmlFor="pwd-confirm">{t('profile.fields.confirmNewPassword')}</Label>
               <div className="relative">
                 <Input
                   id="pwd-confirm"
                   type={showConfirm ? 'text' : 'password'}
                   value={pwd.confirm}
                   onChange={(e) => setPwd((p) => ({ ...p, confirm: e.target.value }))}
-                  className="pr-9"
+                  className="pe-9"
                   placeholder="••••••••"
+                  dir="ltr"
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirm((v) => !v)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
-                  aria-label={showConfirm ? 'Hide password' : 'Show password'}
+                  className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                  aria-label={showConfirm ? t('profile.hidePassword') : t('profile.showPassword')}
                 >
                   {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -441,9 +438,9 @@ export function MarketerProfile() {
           {pwd.next && pwdErrors.length > 0 && (
             <div className="rounded-md border border-amber-300/60 bg-amber-50/50 p-3">
               <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-amber-800">
-                <AlertCircle className="h-3.5 w-3.5" /> Password requirements
+                <AlertCircle className="h-3.5 w-3.5" /> {t('profile.pwdRequirements')}
               </p>
-              <ul className="ml-5 list-disc text-xs text-amber-800">
+              <ul className="ms-5 list-disc text-xs text-amber-800">
                 {pwdErrors.map((err, i) => (
                   <li key={i}>{err.message}</li>
                 ))}
@@ -460,11 +457,11 @@ export function MarketerProfile() {
             >
               {savingPwd ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Updating…
+                  <Loader2 className="me-2 h-4 w-4 animate-spin" /> {t('profile.updating')}
                 </>
               ) : (
                 <>
-                  <KeyRound className="mr-2 h-4 w-4" /> Update Password
+                  <KeyRound className="me-2 h-4 w-4" /> {t('profile.updatePassword')}
                 </>
               )}
             </Button>
@@ -477,10 +474,10 @@ export function MarketerProfile() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <ShieldCheck className="h-4 w-4 text-primary" />
-            Account Status & Approval Flow
+            {t('profile.accountStatusFlow')}
           </CardTitle>
           <CardDescription>
-            Your account is currently{' '}
+            {t('profile.accountCurrently')}{' '}
             <MarketerStatusBadge status={user.status} />.
           </CardDescription>
         </CardHeader>
@@ -498,21 +495,21 @@ export function MarketerProfile() {
               <div>
                 <p className="text-sm font-medium">
                   {user.status === 'ACTIVE' || user.status === 'APPROVED'
-                    ? 'You can place orders and earn commissions'
+                    ? t('profile.statusActiveDesc')
                     : user.status === 'PENDING'
-                    ? 'Your application is under review'
+                    ? t('profile.statusPendingDesc')
                     : user.status === 'INACTIVE'
-                    ? 'Account temporarily deactivated'
-                    : 'Application was rejected'}
+                    ? t('profile.statusInactiveDesc')
+                    : t('profile.statusRejectedDesc')}
                 </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {user.status === 'ACTIVE' || user.status === 'APPROVED'
-                    ? 'You have full access to the marketer platform — marketplace, orders, wallet and analytics.'
+                    ? t('profile.statusActiveLong')
                     : user.status === 'PENDING'
-                    ? 'Please allow our team some time to verify your details. You will be notified by email once approved.'
+                    ? t('profile.statusPendingLong')
                     : user.status === 'INACTIVE'
-                    ? 'Your account is paused. Contact support to reactivate.'
-                    : 'Please contact support if you believe this is in error.'}
+                    ? t('profile.statusInactiveLong')
+                    : t('profile.statusRejectedLong')}
                 </p>
               </div>
             </div>
@@ -524,7 +521,7 @@ export function MarketerProfile() {
           <div>
             <h4 className="mb-3 flex items-center gap-2 text-sm font-semibold">
               <Info className="h-4 w-4 text-primary" />
-              How the approval flow works
+              {t('profile.howApprovalFlowWorks')}
             </h4>
             <ol className="space-y-3">
               {APPROVAL_FLOW_STEPS.map((step, i) => {
@@ -548,8 +545,8 @@ export function MarketerProfile() {
                       {completed ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
                     </div>
                     <div>
-                      <p className="text-sm font-medium">{step.label}</p>
-                      <p className="text-xs text-muted-foreground">{step.description}</p>
+                      <p className="text-sm font-medium">{t(step.titleKey)}</p>
+                      <p className="text-xs text-muted-foreground">{t(step.descKey)}</p>
                     </div>
                   </li>
                 )
@@ -563,9 +560,7 @@ export function MarketerProfile() {
           <div className="flex items-start gap-2 rounded-md bg-amber-50/60 p-3 text-amber-900">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
             <p className="text-xs">
-              Profile updates saved here persist in your browser session only (demo). In production,
-              all changes sync to the admin database and require verification for security-sensitive
-              fields like email and password.
+              {t('profile.demoNoticeText')}
             </p>
           </div>
         </CardContent>

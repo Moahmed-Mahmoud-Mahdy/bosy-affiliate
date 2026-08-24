@@ -1,0 +1,831 @@
+     1→'use client'
+     2→
+     3→import { useState, useEffect, useCallback, useMemo } from 'react'
+     4→import { PageHeader } from '@/components/shared/page-header'
+     5→import { KpiCard } from '@/components/shared/kpi-card'
+     6→import { EmptyState } from '@/components/shared/empty-state'
+     7→import { MarketerStatusBadge, OrderStatusBadge } from '@/components/shared/status-badges'
+     8→import { Button } from '@/components/ui/button'
+     9→import { Card, CardContent } from '@/components/ui/card'
+    10→import { Input } from '@/components/ui/input'
+    11→import { Label } from '@/components/ui/label'
+    12→import { Badge } from '@/components/ui/badge'
+    13→import { Skeleton } from '@/components/ui/skeleton'
+    14→import { Separator } from '@/components/ui/separator'
+    15→import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+    16→import {
+    17→  Table,
+    18→  TableBody,
+    19→  TableCell,
+    20→  TableHead,
+    21→  TableHeader,
+    22→  TableRow,
+    23→} from '@/components/ui/table'
+    24→import {
+    25→  Dialog,
+    26→  DialogContent,
+    27→  DialogDescription,
+    28→  DialogHeader,
+    29→  DialogTitle,
+    30→} from '@/components/ui/dialog'
+    31→import {
+    32→  AlertDialog,
+    33→  AlertDialogAction,
+    34→  AlertDialogCancel,
+    35→  AlertDialogContent,
+    36→  AlertDialogDescription,
+    37→  AlertDialogFooter,
+    38→  AlertDialogHeader,
+    39→  AlertDialogTitle,
+    40→} from '@/components/ui/alert-dialog'
+    41→import {
+    42→  Select,
+    43→  SelectContent,
+    44→  SelectItem,
+    45→  SelectTrigger,
+    46→  SelectValue,
+    47→} from '@/components/ui/select'
+    48→import { toast } from 'sonner'
+    49→import { formatEGP, formatDate, formatDateTime } from '@/lib/status-config'
+    50→import {
+    51→  Users,
+    52→  CheckCircle2,
+    53→  Clock,
+    54→  XCircle,
+    55→  Search,
+    56→  Eye,
+    57→  Check,
+    58→  X,
+    59→  Loader2,
+    60→  UserCheck,
+    61→  UserX,
+    62→  Power,
+    63→  MapPin,
+    64→  Phone,
+    65→  Mail,
+    66→  Wallet,
+    67→  ShoppingCart,
+    68→  History,
+    69→} from 'lucide-react'
+    70→
+    71→// ===== Types =====
+    72→interface Wallet {
+    73→  totalEarnings: number
+    74→  pendingEarnings: number
+    75→  availableBalance: number
+    76→  withdrawnAmount?: number
+    77→}
+    78→
+    79→interface MarketerListItem {
+    80→  id: string
+    81→  name: string
+    82→  email: string
+    83→  phone: string | null
+    84→  governorate: string | null
+    85→  city: string | null
+    86→  address: string | null
+    87→  status: string
+    88→  createdAt: string
+    89→  wallet: Wallet | null
+    90→  totalOrders: number
+    91→  completedOrders: number
+    92→  cancelledOrders: number
+    93→}
+    94→
+    95→interface OrderRef {
+    96→  id: string
+    97→  orderNumber?: string
+    98→  orderType: string
+    99→  orderStatus: string
+   100→  marketerProfit: number
+   101→  createdAt: string
+   102→  productName?: string | null
+   103→}
+   104→
+   105→interface MarketerDetail extends MarketerListItem {
+   106→  updatedAt?: string
+   107→}
+   108→
+   109→interface MarketerDetailResponse {
+   110→  marketer: MarketerDetail
+   111→  orders: OrderRef[]
+   112→}
+   113→
+   114→const STATUS_OPTIONS = [
+   115→  { value: 'all', label: 'All Statuses' },
+   116→  { value: 'PENDING', label: 'Pending Review' },
+   117→  { value: 'APPROVED', label: 'Approved' },
+   118→  { value: 'ACTIVE', label: 'Active' },
+   119→  { value: 'INACTIVE', label: 'Inactive' },
+   120→  { value: 'REJECTED', label: 'Rejected' },
+   121→]
+   122→
+   123→// ===== Helpers =====
+   124→function getInitials(name: string): string {
+   125→  if (!name) return '?'
+   126→  return name
+   127→    .trim()
+   128→    .split(/\s+/)
+   129→    .slice(0, 2)
+   130→    .map((p) => p[0]?.toUpperCase() ?? '')
+   131→    .join('')
+   132→}
+   133→
+   134→function statusVariant(status: string): 'default' | 'gold' | 'success' | 'outline' {
+   135→  if (status === 'APPROVED' || status === 'ACTIVE') return 'success'
+   136→  if (status === 'PENDING') return 'gold'
+   137→  if (status === 'REJECTED' || status === 'INACTIVE') return 'default'
+   138→  return 'outline'
+   139→}
+   140→
+   141→export function AdminMarketers() {
+   142→  const [loading, setLoading] = useState(true)
+   143→  const [marketers, setMarketers] = useState<MarketerListItem[]>([])
+   144→  const [statusFilter, setStatusFilter] = useState<string>('all')
+   145→  const [search, setSearch] = useState('')
+   146→  const [searchInput, setSearchInput] = useState('')
+   147→
+   148→  // Details dialog state
+   149→  const [detailsOpen, setDetailsOpen] = useState(false)
+   150→  const [detailsLoading, setDetailsLoading] = useState(false)
+   151→  const [detailsMarketer, setDetailsMarketer] = useState<MarketerDetail | null>(null)
+   152→  const [detailsOrders, setDetailsOrders] = useState<OrderRef[]>([])
+   153→
+   154→  // Confirm dialog state
+   155→  const [confirmOpen, setConfirmOpen] = useState(false)
+   156→  const [confirmAction, setConfirmAction] = useState<{ marketer: MarketerListItem; status: string; verb: string } | null>(null)
+   157→  const [actionLoading, setActionLoading] = useState(false)
+   158→
+   159→  const fetchMarketers = useCallback(async () => {
+   160→    setLoading(true)
+   161→    try {
+   162→      const params = new URLSearchParams()
+   163→      if (statusFilter && statusFilter !== 'all') params.set('status', statusFilter)
+   164→      if (search) params.set('search', search)
+   165→      const res = await fetch(`/api/marketers?${params.toString()}`)
+   166→      if (!res.ok) throw new Error('Failed to load marketers')
+   167→      const data = await res.json()
+   168→      setMarketers(data.marketers ?? [])
+   169→    } catch (err) {
+   170→      toast.error('Failed to load marketers')
+   171→      setMarketers([])
+   172→    } finally {
+   173→      setLoading(false)
+   174→    }
+   175→  }, [statusFilter, search])
+   176→
+   177→  useEffect(() => {
+   178→    fetchMarketers()
+   179→  }, [fetchMarketers])
+   180→
+   181→  const handleSearchSubmit = () => {
+   182→    setSearch(searchInput.trim())
+   183→  }
+   184→
+   185→  const openDetails = async (marketer: MarketerListItem) => {
+   186→    setDetailsOpen(true)
+   187→    setDetailsLoading(true)
+   188→    setDetailsMarketer(null)
+   189→    setDetailsOrders([])
+   190→    try {
+   191→      const res = await fetch(`/api/marketers/${marketer.id}`)
+   192→      if (!res.ok) throw new Error('Failed to load details')
+   193→      const data: MarketerDetailResponse = await res.json()
+   194→      setDetailsMarketer(data.marketer)
+   195→      setDetailsOrders(data.orders ?? [])
+   196→    } catch {
+   197→      toast.error('Failed to load marketer details')
+   198→      setDetailsOpen(false)
+   199→    } finally {
+   200→      setDetailsLoading(false)
+   201→    }
+   202→  }
+   203→
+   204→  const requestAction = (marketer: MarketerListItem, status: string, verb: string) => {
+   205→    setConfirmAction({ marketer, status, verb })
+   206→    setConfirmOpen(true)
+   207→  }
+   208→
+   209→  const confirmActionExecute = async () => {
+   210→    if (!confirmAction) return
+   211→    setActionLoading(true)
+   212→    try {
+   213→      const res = await fetch(`/api/marketers/${confirmAction.marketer.id}`, {
+   214→        method: 'PATCH',
+   215→        headers: { 'Content-Type': 'application/json' },
+   216→        body: JSON.stringify({ status: confirmAction.status }),
+   217→      })
+   218→      if (!res.ok) {
+   219→        const err = await res.json().catch(() => null)
+   220→        throw new Error(err?.error || 'Failed to update marketer')
+   221→      }
+   222→      toast.success(`${confirmAction.marketer.name} ${confirmAction.verb.toLowerCase()} successfully`)
+   223→      setConfirmOpen(false)
+   224→      setConfirmAction(null)
+   225→      // Refresh list (and details if open)
+   226→      await fetchMarketers()
+   227→      if (detailsMarketer?.id === confirmAction.marketer.id && detailsOpen) {
+   228→        openDetails(confirmAction.marketer)
+   229→      }
+   230→    } catch (err) {
+   231→      toast.error(err instanceof Error ? err.message : 'Failed to update marketer')
+   232→    } finally {
+   233→      setActionLoading(false)
+   234→    }
+   235→  }
+   236→
+   237→  // ===== KPI stats =====
+   238→  const stats = useMemo(() => {
+   239→    let total = 0
+   240→    let approvedActive = 0
+   241→    let pending = 0
+   242→    let rejected = 0
+   243→    for (const m of marketers) {
+   244→      total++
+   245→      if (m.status === 'APPROVED' || m.status === 'ACTIVE') approvedActive++
+   246→      if (m.status === 'PENDING') pending++
+   247→      if (m.status === 'REJECTED') rejected++
+   248→    }
+   249→    return { total, approvedActive, pending, rejected }
+   250→  }, [marketers])
+   251→
+   252→  // ===== Render helpers =====
+   253→  const renderRowActions = (m: MarketerListItem) => {
+   254→    return (
+   255→      <div className="flex items-center justify-end gap-1.5">
+   256→        <Button
+   257→          size="sm"
+   258→          variant="ghost"
+   259→          className="h-8 px-2 text-primary hover:bg-primary/10"
+   260→          onClick={() => openDetails(m)}
+   261→          title="View details"
+   262→        >
+   263→          <Eye className="h-4 w-4" />
+   264→          <span className="sr-only">View</span>
+   265→        </Button>
+   266→
+   267→        {m.status === 'PENDING' && (
+   268→          <>
+   269→            <Button
+   270→              size="sm"
+   271→              className="h-8 bg-emerald-600 px-3 text-white hover:bg-emerald-700"
+   272→              onClick={() => requestAction(m, 'APPROVED', 'approved')}
+   273→            >
+   274→              <Check className="h-3.5 w-3.5" /> Approve
+   275→            </Button>
+   276→            <Button
+   277→              size="sm"
+   278→              variant="outline"
+   279→              className="h-8 border-brand-red/40 px-3 text-brand-red hover:bg-brand-red/5"
+   280→              onClick={() => requestAction(m, 'REJECTED', 'rejected')}
+   281→            >
+   282→              <X className="h-3.5 w-3.5" /> Reject
+   283→            </Button>
+   284→          </>
+   285→        )}
+   286→
+   287→        {(m.status === 'APPROVED' || m.status === 'ACTIVE') && (
+   288→          <Button
+   289→            size="sm"
+   290→            variant="outline"
+   291→            className="h-8 border-amber-400/60 px-3 text-amber-700 hover:bg-amber-50"
+   292→            onClick={() => requestAction(m, 'INACTIVE', 'deactivated')}
+   293→          >
+   294→            <Power className="h-3.5 w-3.5" /> Deactivate
+   295→          </Button>
+   296→        )}
+   297→
+   298→        {m.status === 'INACTIVE' && (
+   299→          <Button
+   300→            size="sm"
+   301→            className="h-8 bg-emerald-600 px-3 text-white hover:bg-emerald-700"
+   302→            onClick={() => requestAction(m, 'ACTIVE', 'activated')}
+   303→          >
+   304→            <Power className="h-3.5 w-3.5" /> Activate
+   305→          </Button>
+   306→        )}
+   307→
+   308→        {m.status === 'REJECTED' && (
+   309→          <Button
+   310→            size="sm"
+   311→            className="h-8 bg-emerald-600 px-3 text-white hover:bg-emerald-700"
+   312→            onClick={() => requestAction(m, 'APPROVED', 're-approved')}
+   313→          >
+   314→            <UserCheck className="h-3.5 w-3.5" /> Re-approve
+   315→          </Button>
+   316→        )}
+   317→      </div>
+   318→    )
+   319→  }
+   320→
+   321→  return (
+   322→    <div className="space-y-6">
+   323→      <PageHeader
+   324→        title="Marketers"
+   325→        description="Manage affiliate marketers, review applications, and control account status."
+   326→        icon={Users}
+   327→      />
+   328→
+   329→      {/* KPI Cards */}
+   330→      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+   331→        {loading ? (
+   332→          <>
+   333→            <Skeleton className="h-28" />
+   334→            <Skeleton className="h-28" />
+   335→            <Skeleton className="h-28" />
+   336→            <Skeleton className="h-28" />
+   337→          </>
+   338→        ) : (
+   339→          <>
+   340→            <KpiCard title="Total Marketers" value={stats.total} icon={Users} subtitle="All registered" />
+   341→            <KpiCard
+   342→              title="Approved / Active"
+   343→              value={stats.approvedActive}
+   344→              icon={CheckCircle2}
+   345→              subtitle="Currently able to sell"
+   346→            />
+   347→            <KpiCard
+   348→              title="Pending Review"
+   349→              value={stats.pending}
+   350→              icon={Clock}
+   351→              variant="gold"
+   352→              subtitle="Awaiting approval"
+   353→            />
+   354→            <KpiCard
+   355→              title="Rejected"
+   356→              value={stats.rejected}
+   357→              icon={XCircle}
+   358→              variant="red"
+   359→              subtitle="Declined applications"
+   360→            />
+   361→          </>
+   362→        )}
+   363→      </div>
+   364→
+   365→      {/* Filters */}
+   366→      <Card>
+   367→        <CardContent className="p-4">
+   368→          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+   369→            <div className="flex-1">
+   370→              <Label htmlFor="search-marketers" className="mb-1.5 block text-xs font-medium text-muted-foreground">
+   371→                Search
+   372→              </Label>
+   373→              <div className="relative">
+   374→                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+   375→                <Input
+   376→                  id="search-marketers"
+   377→                  placeholder="Name, email or phone…"
+   378→                  value={searchInput}
+   379→                  onChange={(e) => setSearchInput(e.target.value)}
+   380→                  onKeyDown={(e) => {
+   381→                    if (e.key === 'Enter') handleSearchSubmit()
+   382→                  }}
+   383→                  className="pl-9"
+   384→                />
+   385→              </div>
+   386→            </div>
+   387→            <div className="w-full sm:w-56">
+   388→              <Label className="mb-1.5 block text-xs font-medium text-muted-foreground">Status</Label>
+   389→              <Select value={statusFilter} onValueChange={setStatusFilter}>
+   390→                <SelectTrigger className="w-full">
+   391→                  <SelectValue placeholder="All statuses" />
+   392→                </SelectTrigger>
+   393→                <SelectContent>
+   394→                  {STATUS_OPTIONS.map((opt) => (
+   395→                    <SelectItem key={opt.value} value={opt.value}>
+   396→                      {opt.label}
+   397→                    </SelectItem>
+   398→                  ))}
+   399→                </SelectContent>
+   400→              </Select>
+   401→            </div>
+   402→            <div className="flex gap-2">
+   403→              <Button onClick={handleSearchSubmit} className="bg-brand-brown text-brand-cream hover:bg-brand-brown/90">
+   404→                <Search className="h-4 w-4" /> Filter
+   405→              </Button>
+   406→              {(search || statusFilter !== 'all') && (
+   407→                <Button
+   408→                  variant="outline"
+   409→                  onClick={() => {
+   410→                    setSearch('')
+   411→                    setSearchInput('')
+   412→                    setStatusFilter('all')
+   413→                  }}
+   414→                >
+   415→                  Reset
+   416→                </Button>
+   417→              )}
+   418→            </div>
+   419→          </div>
+   420→        </CardContent>
+   421→      </Card>
+   422→
+   423→      {/* Marketers Table */}
+   424→      <Card>
+   425→        <CardContent className="p-0">
+   426→          {loading ? (
+   427→            <div className="space-y-2 p-4">
+   428→              {Array.from({ length: 6 }).map((_, i) => (
+   429→                <Skeleton key={i} className="h-12 w-full" />
+   430→              ))}
+   431→            </div>
+   432→          ) : marketers.length === 0 ? (
+   433→            <EmptyState
+   434→              icon={Users}
+   435→              title="No marketers found"
+   436→              description={
+   437→                search || statusFilter !== 'all'
+   438→                  ? 'No marketers match your current filters. Try adjusting your search.'
+   439→                  : 'There are no registered marketers yet.'
+   440→              }
+   441→              action={
+   442→                search || statusFilter !== 'all' ? (
+   443→                  <Button
+   444→                    variant="outline"
+   445→                    onClick={() => {
+   446→                      setSearch('')
+   447→                      setSearchInput('')
+   448→                      setStatusFilter('all')
+   449→                    }}
+   450→                  >
+   451→                    Clear filters
+   452→                  </Button>
+   453→                ) : undefined
+   454→              }
+   455→            />
+   456→          ) : (
+   457→            <div className="max-h-[600px] overflow-y-auto">
+   458→              <Table>
+   459→                <TableHeader className="sticky top-0 z-10 bg-card">
+   460→                  <TableRow>
+   461→                    <TableHead>Marketer</TableHead>
+   462→                    <TableHead className="hidden md:table-cell">Phone</TableHead>
+   463→                    <TableHead className="hidden lg:table-cell">Location</TableHead>
+   464→                    <TableHead>Status</TableHead>
+   465→                    <TableHead className="hidden sm:table-cell text-center">Orders</TableHead>
+   466→                    <TableHead className="hidden md:table-cell text-center">Completed</TableHead>
+   467→                    <TableHead className="text-right">Earnings</TableHead>
+   468→                    <TableHead className="hidden lg:table-cell text-right">Available</TableHead>
+   469→                    <TableHead className="hidden xl:table-cell">Joined</TableHead>
+   470→                    <TableHead className="text-right">Actions</TableHead>
+   471→                  </TableRow>
+   472→                </TableHeader>
+   473→                <TableBody>
+   474→                  {marketers.map((m) => (
+   475→                    <TableRow
+   476→                      key={m.id}
+   477→                      className={m.status === 'PENDING' ? 'bg-amber-50/50' : undefined}
+   478→                    >
+   479→                      <TableCell>
+   480→                        <div className="flex items-center gap-3">
+   481→                          <Avatar className="h-9 w-9 shrink-0 bg-primary/15">
+   482→                            <AvatarFallback className="bg-primary/15 text-xs font-semibold text-primary">
+   483→                              {getInitials(m.name)}
+   484→                            </AvatarFallback>
+   485→                          </Avatar>
+   486→                          <div className="min-w-0">
+   487→                            <p className="truncate font-medium">{m.name}</p>
+   488→                            <p className="truncate text-xs text-muted-foreground">{m.email}</p>
+   489→                          </div>
+   490→                        </div>
+   491→                      </TableCell>
+   492→                      <TableCell className="hidden md:table-cell">
+   493→                        <span className="text-sm">{m.phone || '—'}</span>
+   494→                      </TableCell>
+   495→                      <TableCell className="hidden lg:table-cell">
+   496→                        {m.governorate || m.city ? (
+   497→                          <div className="flex items-center gap-1 text-sm text-muted-foreground">
+   498→                            <MapPin className="h-3.5 w-3.5 shrink-0" />
+   499→                            <span className="truncate">
+   500→                              {[m.city, m.governorate].filter(Boolean).join(', ')}
+   501→                            </span>
+   502→                          </div>
+   503→                        ) : (
+   504→                          <span className="text-muted-foreground">—</span>
+   505→                        )}
+   506→                      </TableCell>
+   507→                      <TableCell>
+   508→                        <MarketerStatusBadge status={m.status} />
+   509→                      </TableCell>
+   510→                      <TableCell className="hidden sm:table-cell text-center">
+   511→                        <span className="font-medium">{m.totalOrders}</span>
+   512→                      </TableCell>
+   513→                      <TableCell className="hidden md:table-cell text-center">
+   514→                        <span className="text-emerald-700">{m.completedOrders}</span>
+   515→                      </TableCell>
+   516→                      <TableCell className="text-right">
+   517→                        <span className="font-medium">
+   518→                          {formatEGP(m.wallet?.totalEarnings ?? 0)}
+   519→                        </span>
+   520→                      </TableCell>
+   521→                      <TableCell className="hidden lg:table-cell text-right">
+   522→                        <span className="text-primary font-medium">
+   523→                          {formatEGP(m.wallet?.availableBalance ?? 0)}
+   524→                        </span>
+   525→                      </TableCell>
+   526→                      <TableCell className="hidden xl:table-cell text-sm text-muted-foreground">
+   527→                        {formatDate(m.createdAt)}
+   528→                      </TableCell>
+   529→                      <TableCell>{renderRowActions(m)}</TableCell>
+   530→                    </TableRow>
+   531→                  ))}
+   532→                </TableBody>
+   533→              </Table>
+   534→            </div>
+   535→          )}
+   536→        </CardContent>
+   537→      </Card>
+   538→
+   539→      {/* Details Dialog */}
+   540→      <Dialog open={detailsOpen} onOpenChange={(o) => setDetailsOpen(o)}>
+   541→        <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto">
+   542→          <DialogHeader>
+   543→            <DialogTitle className="flex items-center gap-3">
+   544→              <Avatar className="h-10 w-10 bg-primary/15">
+   545→                <AvatarFallback className="bg-primary/15 text-sm font-semibold text-primary">
+   546→                  {detailsMarketer ? getInitials(detailsMarketer.name) : '…'}
+   547→                </AvatarFallback>
+   548→              </Avatar>
+   549→              <span>{detailsMarketer?.name ?? 'Loading…'}</span>
+   550→            </DialogTitle>
+   551→            <DialogDescription>
+   552→              {detailsMarketer ? `Marketer details · Joined ${formatDate(detailsMarketer.createdAt)}` : 'Loading marketer details…'}
+   553→            </DialogDescription>
+   554→          </DialogHeader>
+   555→
+   556→          {detailsLoading ? (
+   557→            <div className="space-y-3 py-4">
+   558→              <Skeleton className="h-24 w-full" />
+   559→              <Skeleton className="h-24 w-full" />
+   560→              <Skeleton className="h-32 w-full" />
+   561→            </div>
+   562→          ) : detailsMarketer ? (
+   563→            <div className="space-y-4">
+   564→              {/* Status row */}
+   565→              <div className="flex flex-wrap items-center gap-2">
+   566→                <MarketerStatusBadge status={detailsMarketer.status} />
+   567→                {detailsMarketer.updatedAt && (
+   568→                  <span className="text-xs text-muted-foreground">
+   569→                    Last updated {formatDateTime(detailsMarketer.updatedAt)}
+   570→                  </span>
+   571→                )}
+   572→              </div>
+   573→
+   574→              {/* Contact info */}
+   575→              <Card>
+   576→                <CardContent className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
+   577→                  <div className="flex items-start gap-2">
+   578→                    <Mail className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+   579→                    <div className="min-w-0">
+   580→                      <p className="text-xs font-medium text-muted-foreground">Email</p>
+   581→                      <p className="truncate text-sm">{detailsMarketer.email}</p>
+   582→                    </div>
+   583→                  </div>
+   584→                  <div className="flex items-start gap-2">
+   585→                    <Phone className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+   586→                    <div>
+   587→                      <p className="text-xs font-medium text-muted-foreground">Phone</p>
+   588→                      <p className="text-sm">{detailsMarketer.phone || '—'}</p>
+   589→                    </div>
+   590→                  </div>
+   591→                  <div className="flex items-start gap-2">
+   592→                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+   593→                    <div>
+   594→                      <p className="text-xs font-medium text-muted-foreground">Location</p>
+   595→                      <p className="text-sm">
+   596→                        {[detailsMarketer.city, detailsMarketer.governorate].filter(Boolean).join(', ') || '—'}
+   597→                      </p>
+   598→                    </div>
+   599→                  </div>
+   600→                  <div className="flex items-start gap-2 sm:col-span-2">
+   601→                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+   602→                    <div className="min-w-0">
+   603→                      <p className="text-xs font-medium text-muted-foreground">Address</p>
+   604→                      <p className="text-sm">{detailsMarketer.address || '—'}</p>
+   605→                    </div>
+   606→                  </div>
+   607→                </CardContent>
+   608→              </Card>
+   609→
+   610→              {/* Wallet breakdown */}
+   611→              <Card className="border-primary/30 bg-primary/5">
+   612→                <CardContent className="p-4">
+   613→                  <div className="mb-3 flex items-center gap-2">
+   614→                    <Wallet className="h-4 w-4 text-primary" />
+   615→                    <h3 className="text-sm font-semibold">Wallet Breakdown</h3>
+   616→                  </div>
+   617→                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+   618→                    <div>
+   619→                      <p className="text-xs text-muted-foreground">Total Earnings</p>
+   620→                      <p className="text-sm font-semibold">{formatEGP(detailsMarketer.wallet?.totalEarnings ?? 0)}</p>
+   621→                    </div>
+   622→                    <div>
+   623→                      <p className="text-xs text-muted-foreground">Pending</p>
+   624→                      <p className="text-sm font-semibold text-amber-700">{formatEGP(detailsMarketer.wallet?.pendingEarnings ?? 0)}</p>
+   625→                    </div>
+   626→                    <div>
+   627→                      <p className="text-xs text-muted-foreground">Available</p>
+   628→                      <p className="text-sm font-semibold text-emerald-700">{formatEGP(detailsMarketer.wallet?.availableBalance ?? 0)}</p>
+   629→                    </div>
+   630→                    <div>
+   631→                      <p className="text-xs text-muted-foreground">Withdrawn</p>
+   632→                      <p className="text-sm font-semibold">{formatEGP(detailsMarketer.wallet?.withdrawnAmount ?? 0)}</p>
+   633→                    </div>
+   634→                  </div>
+   635→                </CardContent>
+   636→              </Card>
+   637→
+   638→              {/* Orders list */}
+   639→              <Card>
+   640→                <CardContent className="p-4">
+   641→                  <div className="mb-3 flex items-center justify-between">
+   642→                    <div className="flex items-center gap-2">
+   643→                      <ShoppingCart className="h-4 w-4 text-muted-foreground" />
+   644→                      <h3 className="text-sm font-semibold">Orders</h3>
+   645→                    </div>
+   646→                    <Badge variant="secondary" className="font-mono text-xs">
+   647→                      {detailsOrders.length} total
+   648→                    </Badge>
+   649→                  </div>
+   650→
+   651→                  {detailsOrders.length === 0 ? (
+   652→                    <p className="py-6 text-center text-sm text-muted-foreground">
+   653→                      This marketer has no orders yet.
+   654→                    </p>
+   655→                  ) : (
+   656→                    <div className="max-h-72 overflow-y-auto rounded-md border">
+   657→                      <Table>
+   658→                        <TableHeader className="sticky top-0 z-10 bg-muted/50">
+   659→                          <TableRow>
+   660→                            <TableHead className="text-xs">Order #</TableHead>
+   661→                            <TableHead className="text-xs">Type</TableHead>
+   662→                            <TableHead className="text-xs">Status</TableHead>
+   663→                            <TableHead className="text-xs text-right">Profit</TableHead>
+   664→                            <TableHead className="text-xs">Date</TableHead>
+   665→                          </TableRow>
+   666→                        </TableHeader>
+   667→                        <TableBody>
+   668→                          {detailsOrders.map((o) => (
+   669→                            <TableRow key={o.id}>
+   670→                              <TableCell className="font-mono text-xs">
+   671→                                #{o.orderNumber || o.id.slice(-6).toUpperCase()}
+   672→                              </TableCell>
+   673→                              <TableCell>
+   674→                                <Badge variant="outline" className="text-xs">
+   675→                                  {o.orderType === 'COMMISSION' ? 'COMM' : 'PROD'}
+   676→                                </Badge>
+   677→                              </TableCell>
+   678→                              <TableCell>
+   679→                                <OrderStatusBadge status={o.orderStatus} />
+   680→                              </TableCell>
+   681→                              <TableCell className="text-right text-sm font-medium text-emerald-700">
+   682→                                {formatEGP(o.marketerProfit ?? 0)}
+   683→                              </TableCell>
+   684→                              <TableCell className="text-xs text-muted-foreground">
+   685→                                {formatDate(o.createdAt)}
+   686→                              </TableCell>
+   687→                            </TableRow>
+   688→                          ))}
+   689→                        </TableBody>
+   690→                      </Table>
+   691→                    </div>
+   692→                  )}
+   693→                </CardContent>
+   694→              </Card>
+   695→
+   696→              {/* Action footer */}
+   697→              <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+   698→                <Button variant="outline" onClick={() => setDetailsOpen(false)}>
+   699→                  Close
+   700→                </Button>
+   701→                {detailsMarketer.status === 'PENDING' && (
+   702→                  <>
+   703→                    <Button
+   704→                      variant="outline"
+   705→                      className="border-brand-red/40 text-brand-red hover:bg-brand-red/5"
+   706→                      onClick={() => {
+   707→                        setDetailsOpen(false)
+   708→                        requestAction(detailsMarketer, 'REJECTED', 'rejected')
+   709→                      }}
+   710→                    >
+   711→                      <UserX className="h-4 w-4" /> Reject
+   712→                    </Button>
+   713→                    <Button
+   714→                      className="bg-emerald-600 text-white hover:bg-emerald-700"
+   715→                      onClick={() => {
+   716→                        setDetailsOpen(false)
+   717→                        requestAction(detailsMarketer, 'APPROVED', 'approved')
+   718→                      }}
+   719→                    >
+   720→                      <UserCheck className="h-4 w-4" /> Approve Marketer
+   721→                    </Button>
+   722→                  </>
+   723→                )}
+   724→                {(detailsMarketer.status === 'APPROVED' || detailsMarketer.status === 'ACTIVE') && (
+   725→                  <Button
+   726→                    variant="outline"
+   727→                    className="border-amber-400/60 text-amber-700 hover:bg-amber-50"
+   728→                    onClick={() => {
+   729→                      setDetailsOpen(false)
+   730→                      requestAction(detailsMarketer, 'INACTIVE', 'deactivated')
+   731→                    }}
+   732→                  >
+   733→                    <Power className="h-4 w-4" /> Deactivate
+   734→                  </Button>
+   735→                )}
+   736→                {detailsMarketer.status === 'INACTIVE' && (
+   737→                  <Button
+   738→                    className="bg-emerald-600 text-white hover:bg-emerald-700"
+   739→                    onClick={() => {
+   740→                      setDetailsOpen(false)
+   741→                      requestAction(detailsMarketer, 'ACTIVE', 'activated')
+   742→                    }}
+   743→                  >
+   744→                    <Power className="h-4 w-4" /> Activate
+   745→                  </Button>
+   746→                )}
+   747→                {detailsMarketer.status === 'REJECTED' && (
+   748→                  <Button
+   749→                    className="bg-emerald-600 text-white hover:bg-emerald-700"
+   750→                    onClick={() => {
+   751→                      setDetailsOpen(false)
+   752→                      requestAction(detailsMarketer, 'APPROVED', 're-approved')
+   753→                    }}
+   754→                  >
+   755→                    <UserCheck className="h-4 w-4" /> Re-approve
+   756→                  </Button>
+   757→                )}
+   758→              </div>
+   759→            </div>
+   760→          ) : null}
+   761→        </DialogContent>
+   762→      </Dialog>
+   763→
+   764→      {/* Confirmation Dialog */}
+   765→      <AlertDialog open={confirmOpen} onOpenChange={(o) => {
+   766→        if (!actionLoading) setConfirmOpen(o)
+   767→      }}>
+   768→        <AlertDialogContent>
+   769→          <AlertDialogHeader>
+   770→            <AlertDialogTitle className="flex items-center gap-2">
+   771→              {confirmAction?.status === 'REJECTED' && <XCircle className="h-5 w-5 text-brand-red" />}
+   772→              {confirmAction?.status === 'APPROVED' && <CheckCircle2 className="h-5 w-5 text-emerald-600" />}
+   773→              {confirmAction?.status === 'ACTIVE' && <Power className="h-5 w-5 text-emerald-600" />}
+   774→              {confirmAction?.status === 'INACTIVE' && <Power className="h-5 w-5 text-amber-600" />}
+   775→              Confirm {confirmAction?.verb}
+   776→            </AlertDialogTitle>
+   777→            <AlertDialogDescription>
+   778→              {confirmAction && (
+   779→                <>
+   780→                  Are you sure you want to <strong className="text-foreground">{confirmAction.verb.toLowerCase()}</strong>{' '}
+   781→                  <strong className="text-foreground">{confirmAction.marketer.name}</strong>?
+   782→                  {confirmAction.status === 'REJECTED' && (
+   783→                    <span className="mt-2 block text-brand-red">
+   784→                      The marketer will be notified that their application was rejected.
+   785→                    </span>
+   786→                  )}
+   787→                  {confirmAction.status === 'APPROVED' && (
+   788→                    <span className="mt-2 block text-emerald-700">
+   789→                      The marketer will be notified and can start creating orders immediately.
+   790→                    </span>
+   791→                  )}
+   792→                  {confirmAction.status === 'INACTIVE' && (
+   793→                    <span className="mt-2 block text-amber-700">
+   794→                      The marketer will not be able to log in or create new orders until reactivated.
+   795→                    </span>
+   796→                  )}
+   797→                </>
+   798→              )}
+   799→            </AlertDialogDescription>
+   800→          </AlertDialogHeader>
+   801→          <AlertDialogFooter>
+   802→            <AlertDialogCancel disabled={actionLoading}>Cancel</AlertDialogCancel>
+   803→            <AlertDialogAction
+   804→              onClick={(e) => {
+   805→                e.preventDefault()
+   806→                confirmActionExecute()
+   807→              }}
+   808→              disabled={actionLoading}
+   809→              className={
+   810→                confirmAction?.status === 'REJECTED'
+   811→                  ? 'bg-brand-red text-white hover:bg-brand-red/90'
+   812→                  : confirmAction?.status === 'INACTIVE'
+   813→                  ? 'bg-amber-600 text-white hover:bg-amber-700'
+   814→                  : 'bg-emerald-600 text-white hover:bg-emerald-700'
+   815→              }
+   816→            >
+   817→              {actionLoading ? (
+   818→                <>
+   819→                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Processing…
+   820→                </>
+   821→              ) : (
+   822→                <>Confirm {confirmAction?.verb}</>
+   823→              )}
+   824→            </AlertDialogAction>
+   825→          </AlertDialogFooter>
+   826→        </AlertDialogContent>
+   827→      </AlertDialog>
+   828→    </div>
+   829→  )
+   830→}
+   831→

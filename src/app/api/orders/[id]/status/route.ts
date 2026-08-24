@@ -16,7 +16,7 @@ export async function PATCH(
 
   const order = await db.order.findUnique({
     where: { id },
-    include: { shipping: true, wallet: undefined },
+    include: { shipping: true, walletTransaction: true },
   })
   if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 })
 

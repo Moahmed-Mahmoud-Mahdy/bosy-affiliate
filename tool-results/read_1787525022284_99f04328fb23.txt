@@ -1,0 +1,1112 @@
+     1→'use client'
+     2→
+     3→import { useState, useEffect, useCallback, useMemo } from 'react'
+     4→import { PageHeader } from '@/components/shared/page-header'
+     5→import { KpiCard } from '@/components/shared/kpi-card'
+     6→import { EmptyState } from '@/components/shared/empty-state'
+     7→import { OrderStatusBadge, PaymentStatusBadge } from '@/components/shared/status-badges'
+     8→import { Button } from '@/components/ui/button'
+     9→import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+    10→import { Input } from '@/components/ui/input'
+    11→import { Label } from '@/components/ui/label'
+    12→import { Textarea } from '@/components/ui/textarea'
+    13→import { Badge } from '@/components/ui/badge'
+    14→import { Skeleton } from '@/components/ui/skeleton'
+    15→import { Separator } from '@/components/ui/separator'
+    16→import {
+    17→  Table,
+    18→  TableBody,
+    19→  TableCell,
+    20→  TableHead,
+    21→  TableHeader,
+    22→  TableRow,
+    23→} from '@/components/ui/table'
+    24→import {
+    25→  Dialog,
+    26→  DialogContent,
+    27→  DialogDescription,
+    28→  DialogHeader,
+    29→  DialogTitle,
+    30→} from '@/components/ui/dialog'
+    31→import {
+    32→  Select,
+    33→  SelectContent,
+    34→  SelectItem,
+    35→  SelectTrigger,
+    36→  SelectValue,
+    37→} from '@/components/ui/select'
+    38→import { toast } from 'sonner'
+    39→import { formatEGP, formatNumber, formatDate, formatDateTime } from '@/lib/status-config'
+    40→import {
+    41→  ClipboardList,
+    42→  Clock,
+    43→  CheckCircle2,
+    44→  XCircle,
+    45→  Search,
+    46→  Eye,
+    47→  Package,
+    48→  FileText,
+    49→  User,
+    50→  Phone,
+    51→  MapPin,
+    52→  Truck,
+    53→  Wallet,
+    54→  Check,
+    55→  X,
+    56→  Loader2,
+    57→  AlertCircle,
+    58→  TrendingUp,
+    59→} from 'lucide-react'
+    60→
+    61→// ===== Types =====
+    62→interface ProductRef {
+    63→  id: string
+    64→  name: string
+    65→  images: string
+    66→  basePrice: number
+    67→  discount: number
+    68→  finalPrice: number
+    69→}
+    70→
+    71→interface MarketerRef {
+    72→  id: string
+    73→  name: string
+    74→  email: string
+    75→  phone: string | null
+    76→}
+    77→
+    78→interface ShippingRef {
+    79→  id?: string
+    80→  shippingCompany: string | null
+    81→  trackingNumber: string | null
+    82→  shippingStatus: string
+    83→  shippedAt: string | null
+    84→  deliveredAt: string | null
+    85→  notes: string | null
+    86→}
+    87→
+    88→interface Order {
+    89→  id: string
+    90→  orderNumber: string
+    91→  type: string
+    92→  customerName: string
+    93→  customerPhone: string
+    94→  customerSecondaryPhone: string | null
+    95→  customerGovernorate: string
+    96→  customerCity: string
+    97→  customerAddress: string
+    98→  customerNotes: string | null
+    99→  customerReference: string | null
+   100→  productId: string | null
+   101→  basePrice: number | null
+   102→  sellingPrice: number
+   103→  marketerProfit: number
+   104→  requestedProduct: string | null
+   105→  description: string | null
+   106→  attachments: string | null
+   107→  actualCost: number | null
+   108→  shippingFee: number
+   109→  customerTotal: number
+   110→  depositAmount: number
+   111→  remainingAmount: number
+   112→  orderStatus: string
+   113→  paymentMethod: string
+   114→  paymentStatus: string
+   115→  rejectionReason: string | null
+   116→  cancellationReason: string | null
+   117→  approvedAt: string | null
+   118→  marketerId: string
+   119→  createdAt: string
+   120→  product: ProductRef | null
+   121→  marketer: MarketerRef | null
+   122→  shipping: ShippingRef | null
+   123→}
+   124→
+   125→function parseImages(images: string | null | undefined): string[] {
+   126→  if (!images) return []
+   127→  try {
+   128→    const parsed = JSON.parse(images)
+   129→    return Array.isArray(parsed) ? parsed.filter(Boolean) : []
+   130→  } catch {
+   131→    return []
+   132→  }
+   133→}
+   134→
+   135→const STATUS_OPTIONS = [
+   136→  { value: 'all', label: 'All statuses' },
+   137→  { value: 'PENDING', label: 'Pending' },
+   138→  { value: 'APPROVED', label: 'Approved' },
+   139→  { value: 'PREPARING', label: 'Preparing' },
+   140→  { value: 'SHIPPED', label: 'Shipped' },
+   141→  { value: 'OUT_FOR_DELIVERY', label: 'Out for Delivery' },
+   142→  { value: 'DELIVERED', label: 'Delivered' },
+   143→  { value: 'CANCELLED', label: 'Cancelled' },
+   144→  { value: 'REJECTED', label: 'Rejected' },
+   145→  { value: 'FAILED_DELIVERY', label: 'Failed Delivery' },
+   146→  { value: 'RETURNED', label: 'Returned' },
+   147→]
+   148→
+   149→const PAYMENT_OPTIONS = [
+   150→  { value: 'UNPAID', label: 'Unpaid' },
+   151→  { value: 'DEPOSIT_PENDING', label: 'Deposit Pending' },
+   152→  { value: 'DEPOSIT_PAID', label: 'Deposit Paid' },
+   153→  { value: 'PARTIALLY_PAID', label: 'Partially Paid' },
+   154→  { value: 'PAID', label: 'Paid' },
+   155→  { value: 'REFUNDED', label: 'Refunded' },
+   156→]
+   157→
+   158→const isTerminal = (s: string) =>
+   159→  ['DELIVERED', 'CANCELLED', 'REJECTED', 'RETURNED', 'FAILED_DELIVERY'].includes(s)
+   160→
+   161→export function AdminOrders() {
+   162→  const [orders, setOrders] = useState<Order[]>([])
+   163→  const [loading, setLoading] = useState(true)
+   164→  const [statusFilter, setStatusFilter] = useState('all')
+   165→  const [typeFilter, setTypeFilter] = useState('all')
+   166→  const [search, setSearch] = useState('')
+   167→  const [detailsId, setDetailsId] = useState<string | null>(null)
+   168→  const [detailsOrder, setDetailsOrder] = useState<Order | null>(null)
+   169→  const [detailsLoading, setDetailsLoading] = useState(false)
+   170→  const [updating, setUpdating] = useState(false)
+   171→
+   172→  // Dialog action state
+   173→  const [actionMode, setActionMode] = useState<
+   174→    | null
+   175→    | 'reject'
+   176→    | 'cancel'
+   177→    | 'ship'
+   178→    | 'fail'
+   179→    | 'return'
+   180→  >(null)
+   181→  const [shippingCompany, setShippingCompany] = useState('')
+   182→  const [trackingNumber, setTrackingNumber] = useState('')
+   183→  const [reason, setReason] = useState('')
+   184→  const [paymentStatus, setPaymentStatus] = useState<string>('')
+   185→
+   186→  const loadOrders = useCallback(async () => {
+   187→    setLoading(true)
+   188→    try {
+   189→      const params = new URLSearchParams()
+   190→      if (statusFilter !== 'all') params.set('status', statusFilter)
+   191→      if (typeFilter !== 'all') params.set('type', typeFilter)
+   192→      if (search.trim()) params.set('search', search.trim())
+   193→      const res = await fetch(`/api/orders?${params.toString()}`)
+   194→      if (!res.ok) throw new Error('Failed to load orders')
+   195→      const data = await res.json()
+   196→      setOrders(data.orders || [])
+   197→    } catch (e: any) {
+   198→      toast.error(e.message || 'Failed to load orders')
+   199→    } finally {
+   200→      setLoading(false)
+   201→    }
+   202→  }, [statusFilter, typeFilter, search])
+   203→
+   204→  useEffect(() => {
+   205→    loadOrders()
+   206→  }, [loadOrders])
+   207→
+   208→  // KPIs
+   209→  const pendingCount = useMemo(
+   210→    () => orders.filter((o) => o.orderStatus === 'PENDING').length,
+   211→    [orders]
+   212→  )
+   213→  const completedCount = useMemo(
+   214→    () => orders.filter((o) => o.orderStatus === 'DELIVERED').length,
+   215→    [orders]
+   216→  )
+   217→  const cancelledCount = useMemo(
+   218→    () =>
+   219→      orders.filter((o) =>
+   220→        ['CANCELLED', 'REJECTED', 'RETURNED', 'FAILED_DELIVERY'].includes(o.orderStatus)
+   221→      ).length,
+   222→    [orders]
+   223→  )
+   224→
+   225→  const openDetails = async (order: Order) => {
+   226→    setDetailsId(order.id)
+   227→    setDetailsOrder(order)
+   228→    setPaymentStatus(order.paymentStatus)
+   229→    setActionMode(null)
+   230→    setShippingCompany(order.shipping?.shippingCompany || '')
+   231→    setTrackingNumber(order.shipping?.trackingNumber || '')
+   232→    setReason('')
+   233→    // Refetch to ensure fresh data + relations
+   234→    setDetailsLoading(true)
+   235→    try {
+   236→      const res = await fetch(`/api/orders/${order.id}`)
+   237→      if (res.ok) {
+   238→        const data = await res.json()
+   239→        if (data.order) {
+   240→          setDetailsOrder(data.order)
+   241→          setPaymentStatus(data.order.paymentStatus)
+   242→          setShippingCompany(data.order.shipping?.shippingCompany || '')
+   243→          setTrackingNumber(data.order.shipping?.trackingNumber || '')
+   244→        }
+   245→      }
+   246→    } catch {
+   247→      // keep existing
+   248→    } finally {
+   249→      setDetailsLoading(false)
+   250→    }
+   251→  }
+   252→
+   253→  const closeDetails = () => {
+   254→    setDetailsId(null)
+   255→    setDetailsOrder(null)
+   256→    setActionMode(null)
+   257→    setReason('')
+   258→    setShippingCompany('')
+   259→    setTrackingNumber('')
+   260→  }
+   261→
+   262→  const patchStatus = async (id: string, body: any) => {
+   263→    setUpdating(true)
+   264→    try {
+   265→      const res = await fetch(`/api/orders/${id}/status`, {
+   266→        method: 'PATCH',
+   267→        headers: { 'Content-Type': 'application/json' },
+   268→        body: JSON.stringify(body),
+   269→      })
+   270→      const data = await res.json()
+   271→      if (!res.ok) throw new Error(data.error || 'Failed to update order')
+   272→      toast.success('Order updated')
+   273→      // Refresh details + list
+   274→      setDetailsOrder(data.order)
+   275→      setPaymentStatus(data.order.paymentStatus || paymentStatus)
+   276→      setActionMode(null)
+   277→      setReason('')
+   278→      setShippingCompany(data.order.shipping?.shippingCompany || '')
+   279→      setTrackingNumber(data.order.shipping?.trackingNumber || '')
+   280→      loadOrders()
+   281→    } catch (e: any) {
+   282→      toast.error(e.message || 'Failed to update order')
+   283→    } finally {
+   284→      setUpdating(false)
+   285→    }
+   286→  }
+   287→
+   288→  const approveOrder = async (id: string) => {
+   289→    setUpdating(true)
+   290→    try {
+   291→      const res = await fetch(`/api/orders/${id}/approve`, {
+   292→        method: 'POST',
+   293→        headers: { 'Content-Type': 'application/json' },
+   294→        body: JSON.stringify({ action: 'approve' }),
+   295→      })
+   296→      const data = await res.json()
+   297→      if (!res.ok) throw new Error(data.error || 'Failed to approve order')
+   298→      toast.success('Order approved')
+   299→      setDetailsOrder(data.order)
+   300→      setActionMode(null)
+   301→      loadOrders()
+   302→    } catch (e: any) {
+   303→      toast.error(e.message || 'Failed to approve order')
+   304→    } finally {
+   305→      setUpdating(false)
+   306→    }
+   307→  }
+   308→
+   309→  const rejectOrder = async (id: string) => {
+   310→    if (!reason.trim()) {
+   311→      toast.error('Please provide a rejection reason')
+   312→      return
+   313→    }
+   314→    setUpdating(true)
+   315→    try {
+   316→      const res = await fetch(`/api/orders/${id}/approve`, {
+   317→        method: 'POST',
+   318→        headers: { 'Content-Type': 'application/json' },
+   319→        body: JSON.stringify({ action: 'reject', rejectionReason: reason.trim() }),
+   320→      })
+   321→      const data = await res.json()
+   322→      if (!res.ok) throw new Error(data.error || 'Failed to reject order')
+   323→      toast.success('Order rejected')
+   324→      setDetailsOrder(data.order)
+   325→      setActionMode(null)
+   326→      setReason('')
+   327→      loadOrders()
+   328→    } catch (e: any) {
+   329→      toast.error(e.message || 'Failed to reject order')
+   330→    } finally {
+   331→      setUpdating(false)
+   332→    }
+   333→  }
+   334→
+   335→  const handleUpdatePayment = async (id: string) => {
+   336→    if (!detailsOrder) return
+   337→    if (paymentStatus === detailsOrder.paymentStatus) return
+   338→    setUpdating(true)
+   339→    try {
+   340→      const res = await fetch(`/api/orders/${id}/status`, {
+   341→        method: 'PATCH',
+   342→        headers: { 'Content-Type': 'application/json' },
+   343→        body: JSON.stringify({ paymentStatus }),
+   344→      })
+   345→      const data = await res.json()
+   346→      if (!res.ok) throw new Error(data.error || 'Failed to update payment status')
+   347→      toast.success('Payment status updated')
+   348→      setDetailsOrder(data.order)
+   349→      loadOrders()
+   350→    } catch (e: any) {
+   351→      toast.error(e.message || 'Failed to update payment status')
+   352→      setPaymentStatus(detailsOrder.paymentStatus)
+   353→    } finally {
+   354→      setUpdating(false)
+   355→    }
+   356→  }
+   357→
+   358→  return (
+   359→    <div className="space-y-6">
+   360→      <PageHeader
+   361→        title="All Orders"
+   362→        description="Manage product and commission orders, approve requests, and track fulfilment"
+   363→        icon={ClipboardList}
+   364→      />
+   365→
+   366→      {/* KPIs */}
+   367→      <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
+   368→        <KpiCard title="Total Orders" value={formatNumber(orders.length)} icon={ClipboardList} />
+   369→        <KpiCard
+   370→          title="Pending Review"
+   371→          value={formatNumber(pendingCount)}
+   372→          subtitle="Needs attention"
+   373→          icon={Clock}
+   374→          variant="gold"
+   375→        />
+   376→        <KpiCard
+   377→          title="Completed"
+   378→          value={formatNumber(completedCount)}
+   379→          icon={CheckCircle2}
+   380→          variant="dark"
+   381→        />
+   382→        <KpiCard
+   383→          title="Cancelled / Failed"
+   384→          value={formatNumber(cancelledCount)}
+   385→          icon={XCircle}
+   386→          variant="red"
+   387→        />
+   388→      </div>
+   389→
+   390→      {/* Filters */}
+   391→      <Card>
+   392→        <CardContent className="p-4">
+   393→          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+   394→            <div className="relative flex-1">
+   395→              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+   396→              <Input
+   397→                placeholder="Search by order #, customer name or phone..."
+   398→                value={search}
+   399→                onChange={(e) => setSearch(e.target.value)}
+   400→                className="pl-9"
+   401→              />
+   402→            </div>
+   403→            <Select value={statusFilter} onValueChange={setStatusFilter}>
+   404→              <SelectTrigger className="w-full sm:w-[200px]">
+   405→                <SelectValue placeholder="All statuses" />
+   406→              </SelectTrigger>
+   407→              <SelectContent>
+   408→                {STATUS_OPTIONS.map((s) => (
+   409→                  <SelectItem key={s.value} value={s.value}>
+   410→                    {s.label}
+   411→                  </SelectItem>
+   412→                ))}
+   413→              </SelectContent>
+   414→            </Select>
+   415→            <Select value={typeFilter} onValueChange={setTypeFilter}>
+   416→              <SelectTrigger className="w-full sm:w-[160px]">
+   417→                <SelectValue placeholder="All types" />
+   418→              </SelectTrigger>
+   419→              <SelectContent>
+   420→                <SelectItem value="all">All types</SelectItem>
+   421→                <SelectItem value="PRODUCT">Product</SelectItem>
+   422→                <SelectItem value="COMMISSION">Commission</SelectItem>
+   423→              </SelectContent>
+   424→            </Select>
+   425→          </div>
+   426→        </CardContent>
+   427→      </Card>
+   428→
+   429→      {/* Orders Table */}
+   430→      <Card>
+   431→        <CardContent className="p-0">
+   432→          {loading ? (
+   433→            <div className="p-6 space-y-3">
+   434→              {Array.from({ length: 6 }).map((_, i) => (
+   435→                <Skeleton key={i} className="h-14 w-full" />
+   436→              ))}
+   437→            </div>
+   438→          ) : orders.length === 0 ? (
+   439→            <EmptyState
+   440→              icon={ClipboardList}
+   441→              title="No orders found"
+   442→              description="No orders match your filters. Try adjusting the search or status filters."
+   443→            />
+   444→          ) : (
+   445→            <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
+   446→              <Table>
+   447→                <TableHeader className="sticky top-0 bg-card z-10">
+   448→                  <TableRow>
+   449→                    <TableHead className="min-w-[160px]">Order #</TableHead>
+   450→                    <TableHead className="min-w-[180px]">Customer</TableHead>
+   451→                    <TableHead className="min-w-[200px]">Product / Request</TableHead>
+   452→                    <TableHead className="text-right">Selling</TableHead>
+   453→                    <TableHead className="text-right">Profit</TableHead>
+   454→                    <TableHead>Status</TableHead>
+   455→                    <TableHead>Payment</TableHead>
+   456→                    <TableHead>Date</TableHead>
+   457→                    <TableHead className="text-right">Actions</TableHead>
+   458→                  </TableRow>
+   459→                </TableHeader>
+   460→                <TableBody>
+   461→                  {orders.map((o) => {
+   462→                    const images = parseImages(o.product?.images)
+   463→                    const isPending = o.orderStatus === 'PENDING'
+   464→                    return (
+   465→                      <TableRow
+   466→                        key={o.id}
+   467→                        className={`cursor-pointer transition-colors ${
+   468→                          isPending ? 'bg-amber-50/60 hover:bg-amber-100/60' : 'hover:bg-muted/40'
+   469→                        }`}
+   470→                        onClick={() => openDetails(o)}
+   471→                      >
+   472→                        <TableCell>
+   473→                          <div className="flex items-center gap-2">
+   474→                            <span className="font-semibold text-sm">{o.orderNumber}</span>
+   475→                            <Badge
+   476→                              variant="outline"
+   477→                              className={
+   478→                                o.type === 'COMMISSION'
+   479→                                  ? 'border-primary/40 text-primary bg-primary/10'
+   480→                                  : 'border-brand-brown/30 text-brand-brown'
+   481→                              }
+   482→                            >
+   483→                              {o.type === 'COMMISSION' ? (
+   484→                                <>
+   485→                                  <FileText className="h-3 w-3 mr-0.5" /> Commission
+   486→                                </>
+   487→                              ) : (
+   488→                                <>
+   489→                                  <Package className="h-3 w-3 mr-0.5" /> Product
+   490→                                </>
+   491→                              )}
+   492→                            </Badge>
+   493→                          </div>
+   494→                        </TableCell>
+   495→                        <TableCell>
+   496→                          <div className="flex flex-col">
+   497→                            <span className="font-medium truncate max-w-[180px]">{o.customerName}</span>
+   498→                            <span className="text-xs text-muted-foreground">{o.customerPhone}</span>
+   499→                          </div>
+   500→                        </TableCell>
+   501→                        <TableCell>
+   502→                          {o.type === 'COMMISSION' ? (
+   503→                            <span className="text-sm truncate block max-w-[220px]">
+   504→                              {o.requestedProduct || '—'}
+   505→                            </span>
+   506→                          ) : (
+   507→                            <div className="flex items-center gap-2">
+   508→                              <div className="h-8 w-8 shrink-0 rounded-md overflow-hidden bg-muted border border-border flex items-center justify-center">
+   509→                                {images[0] ? (
+   510→                                  <img src={images[0]} alt={o.product?.name || ''} className="h-full w-full object-cover" />
+   511→                                ) : (
+   512→                                  <Package className="h-3.5 w-3.5 text-muted-foreground" />
+   513→                                )}
+   514→                              </div>
+   515→                              <span className="text-sm truncate max-w-[180px]">
+   516→                                {o.product?.name || '—'}
+   517→                              </span>
+   518→                            </div>
+   519→                          )}
+   520→                        </TableCell>
+   521→                        <TableCell className="text-right font-medium">{formatEGP(o.sellingPrice)}</TableCell>
+   522→                        <TableCell className="text-right">
+   523→                          {o.type === 'COMMISSION' && o.actualCost == null ? (
+   524→                            <span className="text-xs text-muted-foreground">Pending cost</span>
+   525→                          ) : (
+   526→                            <span className="font-semibold text-emerald-700">{formatEGP(o.marketerProfit)}</span>
+   527→                          )}
+   528→                        </TableCell>
+   529→                        <TableCell>
+   530→                          <OrderStatusBadge status={o.orderStatus} />
+   531→                        </TableCell>
+   532→                        <TableCell>
+   533→                          <PaymentStatusBadge status={o.paymentStatus} />
+   534→                        </TableCell>
+   535→                        <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+   536→                          {formatDate(o.createdAt)}
+   537→                        </TableCell>
+   538→                        <TableCell className="text-right">
+   539→                          <Button
+   540→                            variant="ghost"
+   541→                            size="sm"
+   542→                            onClick={(e) => {
+   543→                              e.stopPropagation()
+   544→                              openDetails(o)
+   545→                            }}
+   546→                          >
+   547→                            <Eye className="h-4 w-4" /> View
+   548→                          </Button>
+   549→                        </TableCell>
+   550→                      </TableRow>
+   551→                    )
+   552→                  })}
+   553→                </TableBody>
+   554→              </Table>
+   555→            </div>
+   556→          )}
+   557→        </CardContent>
+   558→      </Card>
+   559→
+   560→      {/* Details Dialog */}
+   561→      <Dialog open={!!detailsId} onOpenChange={(open) => !open && closeDetails()}>
+   562→        <DialogContent className="sm:max-w-[720px] max-h-[92vh] overflow-y-auto">
+   563→          {detailsLoading && !detailsOrder ? (
+   564→            <div className="space-y-3 p-6">
+   565→              <Skeleton className="h-8 w-1/2" />
+   566→              <Skeleton className="h-4 w-full" />
+   567→              <Skeleton className="h-24 w-full" />
+   568→              <Skeleton className="h-24 w-full" />
+   569→            </div>
+   570→          ) : detailsOrder ? (
+   571→            <>
+   572→              <DialogHeader>
+   573→                <DialogTitle className="flex items-center gap-2 flex-wrap">
+   574→                  <span>{detailsOrder.orderNumber}</span>
+   575→                  <Badge
+   576→                    variant="outline"
+   577→                    className={
+   578→                      detailsOrder.type === 'COMMISSION'
+   579→                        ? 'border-primary/40 text-primary bg-primary/10'
+   580→                        : 'border-brand-brown/30 text-brand-brown'
+   581→                    }
+   582→                  >
+   583→                    {detailsOrder.type === 'COMMISSION' ? 'Commission' : 'Product'}
+   584→                  </Badge>
+   585→                  <OrderStatusBadge status={detailsOrder.orderStatus} />
+   586→                </DialogTitle>
+   587→                <DialogDescription>
+   588→                  Placed {formatDateTime(detailsOrder.createdAt)}
+   589→                  {detailsOrder.approvedAt && ` · Approved ${formatDate(detailsOrder.approvedAt)}`}
+   590→                </DialogDescription>
+   591→              </DialogHeader>
+   592→
+   593→              {/* Rejection / Cancellation Banner */}
+   594→              {detailsOrder.orderStatus === 'REJECTED' && detailsOrder.rejectionReason && (
+   595→                <div className="rounded-lg border border-red-200 bg-red-50 p-3 flex items-start gap-2">
+   596→                  <AlertCircle className="h-4 w-4 text-red-600 mt-0.5 shrink-0" />
+   597→                  <div>
+   598→                    <p className="text-sm font-medium text-red-900">Order Rejected</p>
+   599→                    <p className="text-sm text-red-700">{detailsOrder.rejectionReason}</p>
+   600→                  </div>
+   601→                </div>
+   602→              )}
+   603→              {detailsOrder.orderStatus === 'CANCELLED' && detailsOrder.cancellationReason && (
+   604→                <div className="rounded-lg border border-gray-300 bg-gray-50 p-3 flex items-start gap-2">
+   605→                  <AlertCircle className="h-4 w-4 text-gray-600 mt-0.5 shrink-0" />
+   606→                  <div>
+   607→                    <p className="text-sm font-medium text-gray-900">Order Cancelled</p>
+   608→                    <p className="text-sm text-gray-700">{detailsOrder.cancellationReason}</p>
+   609→                  </div>
+   610→                </div>
+   611→              )}
+   612→
+   613→              {/* Marketer */}
+   614→              {detailsOrder.marketer && (
+   615→                <div className="rounded-lg border border-brand-gold/30 bg-brand-gold/5 p-3">
+   616→                  <p className="text-xs font-medium text-muted-foreground mb-1">Marketer</p>
+   617→                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+   618→                    <span className="font-medium">{detailsOrder.marketer.name}</span>
+   619→                    <span className="text-muted-foreground">{detailsOrder.marketer.email}</span>
+   620→                    {detailsOrder.marketer.phone && (
+   621→                      <span className="text-muted-foreground">{detailsOrder.marketer.phone}</span>
+   622→                    )}
+   623→                  </div>
+   624→                </div>
+   625→              )}
+   626→
+   627→              <div className="grid gap-4 md:grid-cols-2">
+   628→                {/* Customer Info */}
+   629→                <Card>
+   630→                  <CardHeader className="pb-2">
+   631→                    <CardTitle className="text-sm flex items-center gap-2">
+   632→                      <User className="h-4 w-4 text-brand-gold" /> Customer
+   633→                    </CardTitle>
+   634→                  </CardHeader>
+   635→                  <CardContent className="space-y-2 text-sm pt-0">
+   636→                    <div className="flex justify-between gap-2">
+   637→                      <span className="text-muted-foreground">Name</span>
+   638→                      <span className="font-medium text-right">{detailsOrder.customerName}</span>
+   639→                    </div>
+   640→                    <div className="flex justify-between gap-2">
+   641→                      <span className="text-muted-foreground flex items-center gap-1">
+   642→                        <Phone className="h-3 w-3" /> Phone
+   643→                      </span>
+   644→                      <span className="font-medium">{detailsOrder.customerPhone}</span>
+   645→                    </div>
+   646→                    {detailsOrder.customerSecondaryPhone && (
+   647→                      <div className="flex justify-between gap-2">
+   648→                        <span className="text-muted-foreground">Secondary</span>
+   649→                        <span className="font-medium">{detailsOrder.customerSecondaryPhone}</span>
+   650→                      </div>
+   651→                    )}
+   652→                    <div className="flex justify-between gap-2">
+   653→                      <span className="text-muted-foreground flex items-center gap-1">
+   654→                        <MapPin className="h-3 w-3" /> Location
+   655→                      </span>
+   656→                      <span className="font-medium text-right">
+   657→                        {detailsOrder.customerCity}, {detailsOrder.customerGovernorate}
+   658→                      </span>
+   659→                    </div>
+   660→                    <div>
+   661→                      <span className="text-muted-foreground">Address</span>
+   662→                      <p className="mt-0.5">{detailsOrder.customerAddress}</p>
+   663→                    </div>
+   664→                    {detailsOrder.customerNotes && (
+   665→                      <div>
+   666→                        <span className="text-muted-foreground">Notes</span>
+   667→                        <p className="mt-0.5">{detailsOrder.customerNotes}</p>
+   668→                      </div>
+   669→                    )}
+   670→                    {detailsOrder.customerReference && (
+   671→                      <div>
+   672→                        <span className="text-muted-foreground">Reference</span>
+   673→                        <p className="mt-0.5 font-mono text-xs">{detailsOrder.customerReference}</p>
+   674→                      </div>
+   675→                    )}
+   676→                  </CardContent>
+   677→                </Card>
+   678→
+   679→                {/* Product / Request */}
+   680→                <Card>
+   681→                  <CardHeader className="pb-2">
+   682→                    <CardTitle className="text-sm flex items-center gap-2">
+   683→                      {detailsOrder.type === 'COMMISSION' ? (
+   684→                        <><FileText className="h-4 w-4 text-brand-gold" /> Request</>
+   685→                      ) : (
+   686→                        <><Package className="h-4 w-4 text-brand-gold" /> Product</>
+   687→                      )}
+   688→                    </CardTitle>
+   689→                  </CardHeader>
+   690→                  <CardContent className="space-y-2 text-sm pt-0">
+   691→                    {detailsOrder.type === 'PRODUCT' && detailsOrder.product ? (
+   692→                      <>
+   693→                        <div className="flex items-center gap-3">
+   694→                          {(() => {
+   695→                            const imgs = parseImages(detailsOrder.product.images)
+   696→                            return (
+   697→                              <div className="h-14 w-14 shrink-0 rounded-md overflow-hidden bg-muted border border-border flex items-center justify-center">
+   698→                                {imgs[0] ? (
+   699→                                  <img src={imgs[0]} alt={detailsOrder.product!.name} className="h-full w-full object-cover" />
+   700→                                ) : (
+   701→                                  <Package className="h-5 w-5 text-muted-foreground" />
+   702→                                )}
+   703→                              </div>
+   704→                            )
+   705→                          })()}
+   706→                          <div>
+   707→                            <p className="font-medium">{detailsOrder.product.name}</p>
+   708→                            <p className="text-xs text-muted-foreground">Base: {formatEGP(detailsOrder.product.finalPrice)}</p>
+   709→                          </div>
+   710→                        </div>
+   711→                      </>
+   712→                    ) : (
+   713→                      <>
+   714→                        <div>
+   715→                          <span className="text-muted-foreground">Requested</span>
+   716→                          <p className="mt-0.5 font-medium">{detailsOrder.requestedProduct || '—'}</p>
+   717→                        </div>
+   718→                        {detailsOrder.description && (
+   719→                          <div>
+   720→                            <span className="text-muted-foreground">Description</span>
+   721→                            <p className="mt-0.5 text-sm">{detailsOrder.description}</p>
+   722→                          </div>
+   723→                        )}
+   724→                      </>
+   725→                    )}
+   726→                  </CardContent>
+   727→                </Card>
+   728→              </div>
+   729→
+   730→              {/* Financial Breakdown */}
+   731→              <Card>
+   732→                <CardHeader className="pb-2">
+   733→                  <CardTitle className="text-sm flex items-center gap-2">
+   734→                    <Wallet className="h-4 w-4 text-brand-gold" /> Financial Breakdown
+   735→                  </CardTitle>
+   736→                </CardHeader>
+   737→                <CardContent className="pt-0">
+   738→                  <div className="grid grid-cols-2 gap-3 text-sm">
+   739→                    <div className="flex justify-between">
+   740→                      <span className="text-muted-foreground">Base price</span>
+   741→                      <span className="font-medium">
+   742→                        {detailsOrder.basePrice != null ? formatEGP(detailsOrder.basePrice) : '—'}
+   743→                      </span>
+   744→                    </div>
+   745→                    <div className="flex justify-between">
+   746→                      <span className="text-muted-foreground">Selling price</span>
+   747→                      <span className="font-medium">{formatEGP(detailsOrder.sellingPrice)}</span>
+   748→                    </div>
+   749→                    <div className="flex justify-between">
+   750→                      <span className="text-muted-foreground">Actual cost</span>
+   751→                      <span className="font-medium">
+   752→                        {detailsOrder.actualCost != null ? formatEGP(detailsOrder.actualCost) : '—'}
+   753→                      </span>
+   754→                    </div>
+   755→                    <div className="flex justify-between">
+   756→                      <span className="text-muted-foreground">Shipping fee</span>
+   757→                      <span className="font-medium">{formatEGP(detailsOrder.shippingFee)}</span>
+   758→                    </div>
+   759→                    <div className="flex justify-between">
+   760→                      <span className="text-muted-foreground">Customer total</span>
+   761→                      <span className="font-semibold">{formatEGP(detailsOrder.customerTotal)}</span>
+   762→                    </div>
+   763→                    <div className="flex justify-between">
+   764→                      <span className="text-muted-foreground">Deposit</span>
+   765→                      <span className="font-medium">{formatEGP(detailsOrder.depositAmount)}</span>
+   766→                    </div>
+   767→                    <div className="flex justify-between">
+   768→                      <span className="text-muted-foreground">Remaining</span>
+   769→                      <span className="font-medium">{formatEGP(detailsOrder.remainingAmount)}</span>
+   770→                    </div>
+   771→                    <div className="flex justify-between border-t pt-2 mt-1">
+   772→                      <span className="text-muted-foreground flex items-center gap-1">
+   773→                        <TrendingUp className="h-3.5 w-3.5 text-emerald-600" /> Marketer profit
+   774→                      </span>
+   775→                      <span className="font-bold text-emerald-700">{formatEGP(detailsOrder.marketerProfit)}</span>
+   776→                    </div>
+   777→                  </div>
+   778→                </CardContent>
+   779→              </Card>
+   780→
+   781→              {/* Shipping info */}
+   782→              {detailsOrder.shipping && (
+   783→                <Card>
+   784→                  <CardHeader className="pb-2">
+   785→                    <CardTitle className="text-sm flex items-center gap-2">
+   786→                      <Truck className="h-4 w-4 text-brand-gold" /> Shipping
+   787→                    </CardTitle>
+   788→                  </CardHeader>
+   789→                  <CardContent className="pt-0 text-sm space-y-1">
+   790→                    <div className="flex justify-between">
+   791→                      <span className="text-muted-foreground">Company</span>
+   792→                      <span className="font-medium">{detailsOrder.shipping.shippingCompany || '—'}</span>
+   793→                    </div>
+   794→                    <div className="flex justify-between">
+   795→                      <span className="text-muted-foreground">Tracking #</span>
+   796→                      <span className="font-mono text-xs">{detailsOrder.shipping.trackingNumber || '—'}</span>
+   797→                    </div>
+   798→                    <div className="flex justify-between">
+   799→                      <span className="text-muted-foreground">Shipping status</span>
+   800→                      <Badge variant="outline">{detailsOrder.shipping.shippingStatus}</Badge>
+   801→                    </div>
+   802→                    {detailsOrder.shipping.shippedAt && (
+   803→                      <div className="flex justify-between">
+   804→                        <span className="text-muted-foreground">Shipped</span>
+   805→                        <span>{formatDate(detailsOrder.shipping.shippedAt)}</span>
+   806→                      </div>
+   807→                    )}
+   808→                    {detailsOrder.shipping.deliveredAt && (
+   809→                      <div className="flex justify-between">
+   810→                        <span className="text-muted-foreground">Delivered</span>
+   811→                        <span>{formatDate(detailsOrder.shipping.deliveredAt)}</span>
+   812→                      </div>
+   813→                    )}
+   814→                  </CardContent>
+   815→                </Card>
+   816→              )}
+   817→
+   818→              <Separator />
+   819→
+   820→              {/* Admin Actions */}
+   821→              <div className="space-y-3">
+   822→                <div>
+   823→                  <p className="text-sm font-semibold mb-2">Admin Actions</p>
+   824→
+   825→                  {/* Approve / Reject (PENDING) */}
+   826→                  {detailsOrder.orderStatus === 'PENDING' && (
+   827→                    <div className="flex flex-wrap gap-2">
+   828→                      <Button
+   829→                        onClick={() => approveOrder(detailsOrder.id)}
+   830→                        disabled={updating}
+   831→                        className="bg-emerald-600 text-white hover:bg-emerald-700"
+   832→                      >
+   833→                        {updating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+   834→                        Approve
+   835→                      </Button>
+   836→                      <Button
+   837→                        onClick={() => setActionMode(actionMode === 'reject' ? null : 'reject')}
+   838→                        variant="outline"
+   839→                        className="border-brand-red/40 text-brand-red hover:bg-brand-red/5"
+   840→                      >
+   841→                        <X className="h-4 w-4" /> Reject
+   842→                      </Button>
+   843→                    </div>
+   844→                  )}
+   845→
+   846→                  {/* Preparing / Ship */}
+   847→                  {(detailsOrder.orderStatus === 'APPROVED' || detailsOrder.orderStatus === 'PREPARING') && (
+   848→                    <div className="flex flex-wrap gap-2">
+   849→                      {detailsOrder.orderStatus === 'APPROVED' && (
+   850→                        <Button
+   851→                          onClick={() => patchStatus(detailsOrder.id, { orderStatus: 'PREPARING' })}
+   852→                          disabled={updating}
+   853→                          variant="outline"
+   854→                        >
+   855→                          {updating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Package className="h-4 w-4" />}
+   856→                          Mark Preparing
+   857→                        </Button>
+   858→                      )}
+   859→                      <Button
+   860→                        onClick={() => setActionMode(actionMode === 'ship' ? null : 'ship')}
+   861→                        className="bg-brand-gold text-brand-brown hover:bg-brand-gold/90"
+   862→                      >
+   863→                        <Truck className="h-4 w-4" /> Ship
+   864→                      </Button>
+   865→                    </div>
+   866→                  )}
+   867→
+   868→                  {/* Shipped actions */}
+   869→                  {detailsOrder.orderStatus === 'SHIPPED' && (
+   870→                    <div className="flex flex-wrap gap-2">
+   871→                      <Button
+   872→                        onClick={() => patchStatus(detailsOrder.id, {
+   873→                          shippingStatus: 'OUT_FOR_DELIVERY',
+   874→                          orderStatus: 'OUT_FOR_DELIVERY',
+   875→                        })}
+   876→                        disabled={updating}
+   877→                        variant="outline"
+   878→                      >
+   879→                        {updating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Truck className="h-4 w-4" />}
+   880→                        Out for Delivery
+   881→                      </Button>
+   882→                      <Button
+   883→                        onClick={() => patchStatus(detailsOrder.id, {
+   884→                          shippingStatus: 'DELIVERED',
+   885→                          orderStatus: 'DELIVERED',
+   886→                        })}
+   887→                        disabled={updating}
+   888→                        className="bg-emerald-600 text-white hover:bg-emerald-700"
+   889→                      >
+   890→                        <CheckCircle2 className="h-4 w-4" /> Mark Delivered
+   891→                      </Button>
+   892→                      <Button
+   893→                        onClick={() => setActionMode(actionMode === 'fail' ? null : 'fail')}
+   894→                        variant="outline"
+   895→                        className="border-brand-red/40 text-brand-red hover:bg-brand-red/5"
+   896→                      >
+   897→                        <XCircle className="h-4 w-4" /> Failed Delivery
+   898→                      </Button>
+   899→                    </div>
+   900→                  )}
+   901→
+   902→                  {/* Out for delivery actions */}
+   903→                  {detailsOrder.orderStatus === 'OUT_FOR_DELIVERY' && (
+   904→                    <div className="flex flex-wrap gap-2">
+   905→                      <Button
+   906→                        onClick={() => patchStatus(detailsOrder.id, {
+   907→                          shippingStatus: 'DELIVERED',
+   908→                          orderStatus: 'DELIVERED',
+   909→                        })}
+   910→                        disabled={updating}
+   911→                        className="bg-emerald-600 text-white hover:bg-emerald-700"
+   912→                      >
+   913→                        <CheckCircle2 className="h-4 w-4" /> Mark Delivered
+   914→                      </Button>
+   915→                      <Button
+   916→                        onClick={() => setActionMode(actionMode === 'fail' ? null : 'fail')}
+   917→                        variant="outline"
+   918→                        className="border-brand-red/40 text-brand-red hover:bg-brand-red/5"
+   919→                      >
+   920→                        <XCircle className="h-4 w-4" /> Failed Delivery
+   921→                      </Button>
+   922→                    </div>
+   923→                  )}
+   924→
+   925→                  {/* Delivered - mark returned */}
+   926→                  {detailsOrder.orderStatus === 'DELIVERED' && (
+   927→                    <div className="flex flex-wrap gap-2">
+   928→                      <Button
+   929→                        onClick={() => setActionMode(actionMode === 'return' ? null : 'return')}
+   930→                        variant="outline"
+   931→                        className="border-orange-400 text-orange-700 hover:bg-orange-50"
+   932→                      >
+   933→                        <AlertCircle className="h-4 w-4" /> Mark Returned
+   934→                      </Button>
+   935→                    </div>
+   936→                  )}
+   937→
+   938→                  {/* Cancel - any non-terminal */}
+   939→                  {!isTerminal(detailsOrder.orderStatus) && (
+   940→                    <div className="pt-2">
+   941→                      <Button
+   942→                        onClick={() => setActionMode(actionMode === 'cancel' ? null : 'cancel')}
+   943→                        variant="ghost"
+   944→                        size="sm"
+   945→                        className="text-brand-red hover:bg-brand-red/5"
+   946→                      >
+   947→                        <XCircle className="h-4 w-4" /> Cancel Order
+   948→                      </Button>
+   949→                    </div>
+   950→                  )}
+   951→
+   952→                  {/* Action forms */}
+   953→                  {actionMode === 'reject' && (
+   954→                    <div className="mt-3 rounded-lg border border-red-200 bg-red-50/50 p-3 space-y-2">
+   955→                      <Label htmlFor="reject-reason" className="text-red-900">Rejection reason *</Label>
+   956→                      <Textarea
+   957→                        id="reject-reason"
+   958→                        rows={3}
+   959→                        value={reason}
+   960→                        onChange={(e) => setReason(e.target.value)}
+   961→                        placeholder="Explain why this order is being rejected..."
+   962→                      />
+   963→                      <div className="flex gap-2">
+   964→                        <Button
+   965→                          onClick={() => rejectOrder(detailsOrder.id)}
+   966→                          disabled={updating}
+   967→                          className="bg-brand-red text-white hover:bg-brand-red/90"
+   968→                        >
+   969→                          {updating ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+   970→                          Confirm Rejection
+   971→                        </Button>
+   972→                        <Button variant="outline" onClick={() => setActionMode(null)} disabled={updating}>
+   973→                          Cancel
+   974→                        </Button>
+   975→                      </div>
+   976→                    </div>
+   977→                  )}
+   978→
+   979→                  {actionMode === 'ship' && (
+   980→                    <div className="mt-3 rounded-lg border border-brand-gold/30 bg-brand-gold/5 p-3 space-y-2">
+   981→                      <Label htmlFor="ship-company">Shipping company</Label>
+   982→                      <Input
+   983→                        id="ship-company"
+   984→                        value={shippingCompany}
+   985→                        onChange={(e) => setShippingCompany(e.target.value)}
+   986→                        placeholder="e.g. Aramex, DHL, Bosta..."
+   987→                      />
+   988→                      <Label htmlFor="ship-tracking">Tracking number</Label>
+   989→                      <Input
+   990→                        id="ship-tracking"
+   991→                        value={trackingNumber}
+   992→                        onChange={(e) => setTrackingNumber(e.target.value)}
+   993→                        placeholder="Tracking number..."
+   994→                      />
+   995→                      <div className="flex gap-2 pt-1">
+   996→                        <Button
+   997→                          onClick={() => patchStatus(detailsOrder.id, {
+   998→                            orderStatus: 'SHIPPED',
+   999→                            shippingStatus: 'SHIPPED',
+  1000→                            shippingCompany: shippingCompany.trim() || undefined,
+  1001→                            trackingNumber: trackingNumber.trim() || undefined,
+  1002→                          })}
+  1003→                          disabled={updating}
+  1004→                          className="bg-brand-gold text-brand-brown hover:bg-brand-gold/90"
+  1005→                        >
+  1006→                          {updating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Truck className="h-4 w-4" />}
+  1007→                          Confirm Shipment
+  1008→                        </Button>
+  1009→                        <Button variant="outline" onClick={() => setActionMode(null)} disabled={updating}>
+  1010→                          Cancel
+  1011→                        </Button>
+  1012→                      </div>
+  1013→                    </div>
+  1014→                  )}
+  1015→
+  1016→                  {(actionMode === 'fail' || actionMode === 'return' || actionMode === 'cancel') && (
+  1017→                    <div className="mt-3 rounded-lg border border-red-200 bg-red-50/50 p-3 space-y-2">
+  1018→                      <Label htmlFor="action-reason" className="text-red-900">
+  1019→                        {actionMode === 'cancel' ? 'Cancellation reason *' : actionMode === 'fail' ? 'Failure reason *' : 'Return reason *'}
+  1020→                      </Label>
+  1021→                      <Textarea
+  1022→                        id="action-reason"
+  1023→                        rows={3}
+  1024→                        value={reason}
+  1025→                        onChange={(e) => setReason(e.target.value)}
+  1026→                        placeholder={
+  1027→                          actionMode === 'cancel'
+  1028→                            ? 'Why is this order being cancelled?'
+  1029→                            : actionMode === 'fail'
+  1030→                            ? 'Why did delivery fail?'
+  1031→                            : 'Why is this order being returned?'
+  1032→                        }
+  1033→                      />
+  1034→                      <div className="flex gap-2">
+  1035→                        <Button
+  1036→                          onClick={() => {
+  1037→                            if (!reason.trim()) {
+  1038→                              toast.error('A reason is required')
+  1039→                              return
+  1040→                            }
+  1041→                            if (actionMode === 'fail') {
+  1042→                              patchStatus(detailsOrder.id, {
+  1043→                                shippingStatus: 'FAILED',
+  1044→                                orderStatus: 'FAILED_DELIVERY',
+  1045→                                reason: reason.trim(),
+  1046→                              })
+  1047→                            } else if (actionMode === 'return') {
+  1048→                              patchStatus(detailsOrder.id, {
+  1049→                                shippingStatus: 'RETURNED',
+  1050→                                orderStatus: 'RETURNED',
+  1051→                                reason: reason.trim(),
+  1052→                              })
+  1053→                            } else if (actionMode === 'cancel') {
+  1054→                              patchStatus(detailsOrder.id, {
+  1055→                                orderStatus: 'CANCELLED',
+  1056→                                reason: reason.trim(),
+  1057→                              })
+  1058→                            }
+  1059→                          }}
+  1060→                          disabled={updating}
+  1061→                          className="bg-brand-red text-white hover:bg-brand-red/90"
+  1062→                        >
+  1063→                          {updating ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+  1064→                          Confirm
+  1065→                        </Button>
+  1066→                        <Button variant="outline" onClick={() => setActionMode(null)} disabled={updating}>
+  1067→                          Cancel
+  1068→                        </Button>
+  1069→                      </div>
+  1070→                    </div>
+  1071→                  )}
+  1072→                </div>
+  1073→
+  1074→                {/* Payment status update */}
+  1075→                <Separator />
+  1076→                <div className="flex flex-wrap items-end gap-3">
+  1077→                  <div className="space-y-1.5">
+  1078→                    <Label className="text-xs text-muted-foreground">Payment status</Label>
+  1079→                    <Select value={paymentStatus} onValueChange={setPaymentStatus}>
+  1080→                      <SelectTrigger className="w-[200px]">
+  1081→                        <SelectValue />
+  1082→                      </SelectTrigger>
+  1083→                      <SelectContent>
+  1084→                        {PAYMENT_OPTIONS.map((p) => (
+  1085→                          <SelectItem key={p.value} value={p.value}>
+  1086→                            {p.label}
+  1087→                          </SelectItem>
+  1088→                        ))}
+  1089→                      </SelectContent>
+  1090→                    </Select>
+  1091→                  </div>
+  1092→                  <Button
+  1093→                    onClick={() => handleUpdatePayment(detailsOrder.id)}
+  1094→                    disabled={updating || paymentStatus === detailsOrder.paymentStatus}
+  1095→                    variant="outline"
+  1096→                  >
+  1097→                    {updating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wallet className="h-4 w-4" />}
+  1098→                    Update Payment
+  1099→                  </Button>
+  1100→                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+  1101→                    Method: <Badge variant="outline">{detailsOrder.paymentMethod}</Badge>
+  1102→                  </span>
+  1103→                </div>
+  1104→              </div>
+  1105→            </>
+  1106→          ) : null}
+  1107→        </DialogContent>
+  1108→      </Dialog>
+  1109→    </div>
+  1110→  )
+  1111→}
+  1112→

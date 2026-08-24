@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useAuthStore } from '@/stores/auth-store'
 import { useUIStore } from '@/stores/ui-store'
+import { useT } from '@/hooks/use-t'
 import { AdminSidebar } from '@/components/admin/admin-sidebar'
 import { MarketerSidebar } from '@/components/marketer/marketer-sidebar'
 import { AppHeader } from '@/components/shared/app-header'
@@ -13,6 +14,7 @@ import { Sparkles } from 'lucide-react'
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading, refresh } = useAuthStore()
   const { sidebarOpen, toggleSidebar } = useUIStore()
+  const { t, isRTL } = useT()
 
   useEffect(() => {
     refresh()
@@ -29,7 +31,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="text-center">
           <p className="text-lg font-semibold text-foreground">Bosy Affiliate</p>
-          <p className="text-sm text-muted-foreground">Loading your workspace...</p>
+          <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
         </div>
       </div>
     )
@@ -52,11 +54,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       <div className="flex min-h-screen">
-        {/* Sidebar */}
+        {/* Sidebar - uses logical positioning (start = left in LTR, right in RTL) */}
         <aside
           className={cn(
-            'fixed inset-y-0 left-0 z-50 w-64 transform transition-transform duration-200 ease-in-out lg:static lg:translate-x-0',
-            sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+            'fixed inset-y-0 start-0 z-50 w-64 transform transition-transform duration-200 ease-in-out lg:static lg:translate-x-0',
+            sidebarOpen
+              ? 'translate-x-0'
+              : isRTL
+                ? 'translate-x-full lg:translate-x-0'
+                : '-translate-x-full lg:translate-x-0'
           )}
         >
           {isAdmin ? <AdminSidebar /> : <MarketerSidebar />}

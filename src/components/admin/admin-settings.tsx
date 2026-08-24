@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Separator } from '@/components/ui/separator'
 import { toast } from 'sonner'
+import { useT } from '@/hooks/use-t'
 import {
   Settings,
   Save,
@@ -82,6 +83,7 @@ function persistSettings(settings: PlatformSettings) {
 }
 
 export function AdminSettings() {
+  const { t } = useT()
   const [settings, setSettings] = useState<PlatformSettings>(DEFAULT_SETTINGS)
   const [saving, setSaving] = useState(false)
   const [stats, setStats] = useState<SystemStats | null>(null)
@@ -150,11 +152,11 @@ export function AdminSettings() {
       const ok = persistSettings(settings)
       setSaving(false)
       if (ok) {
-        toast.success('Settings saved', {
-          description: 'Demo settings stored in this browser only.',
+        toast.success(t('admin.settings.saved'), {
+          description: t('admin.settings.demoSavedDesc'),
         })
       } else {
-        toast.error('Could not save settings')
+        toast.error(t('admin.settings.couldNotSave'))
       }
     }, 400)
   }
@@ -164,7 +166,7 @@ export function AdminSettings() {
     try {
       window.localStorage.removeItem(STORAGE_KEY)
     } catch {}
-    toast.info('Settings reset to defaults')
+    toast.info(t('admin.settings.settingsReset'))
   }
 
   const dirty =
@@ -173,14 +175,14 @@ export function AdminSettings() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Settings"
-        description="Configure platform preferences, review commission logic and inspect system info."
+        title={t('admin.settings.title')}
+        description={t('admin.settings.subtitle')}
         icon={Settings}
         action={
           <div className="flex items-center gap-2">
             {dirty && (
               <Badge variant="outline" className="border-amber-400/60 text-amber-700">
-                Unsaved changes
+                {t('admin.settings.unsavedChanges')}
               </Badge>
             )}
             <Button
@@ -190,11 +192,11 @@ export function AdminSettings() {
             >
               {saving ? (
                 <>
-                  <Save className="mr-2 h-4 w-4 animate-pulse" /> Saving…
+                  <Save className="me-2 h-4 w-4 animate-pulse" /> {t('admin.settings.saving')}
                 </>
               ) : (
                 <>
-                  <Save className="mr-2 h-4 w-4" /> Save changes
+                  <Save className="me-2 h-4 w-4" /> {t('admin.settings.saveChanges')}
                 </>
               )}
             </Button>
@@ -209,11 +211,9 @@ export function AdminSettings() {
             <Info className="h-5 w-5" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold">Demo Settings Notice</h3>
+            <h3 className="text-sm font-semibold">{t('admin.settings.demoNoticeTitle')}</h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              This is a demonstration settings panel. Changes are saved to your browser&apos;s local storage only —
-              they will not affect the live platform. In production, these would be persisted via a dedicated
-              <span className="font-mono"> /api/settings</span> endpoint backed by a database.
+              {t('admin.settings.demoNoticeDesc')}
             </p>
           </div>
         </CardContent>
@@ -221,9 +221,9 @@ export function AdminSettings() {
 
       <Tabs defaultValue="platform" className="w-full">
         <TabsList className="grid w-full grid-cols-3 max-w-md">
-          <TabsTrigger value="platform">Platform</TabsTrigger>
-          <TabsTrigger value="commission">Commission</TabsTrigger>
-          <TabsTrigger value="system">System Info</TabsTrigger>
+          <TabsTrigger value="platform">{t('admin.settings.tab.platform')}</TabsTrigger>
+          <TabsTrigger value="commission">{t('admin.settings.tab.commission')}</TabsTrigger>
+          <TabsTrigger value="system">{t('admin.settings.tab.systemInfo')}</TabsTrigger>
         </TabsList>
 
         {/* ===== Platform Settings ===== */}
@@ -232,34 +232,35 @@ export function AdminSettings() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Settings className="h-4 w-4 text-primary" />
-                General Platform Settings
+                {t('admin.settings.generalPlatformTitle')}
               </CardTitle>
               <CardDescription>
-                Core branding, currency and access toggles for the platform.
+                {t('admin.settings.generalPlatformDesc')}
               </CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="platform-name">Platform Name</Label>
+                <Label htmlFor="platform-name">{t('admin.settings.platform.name')}</Label>
                 <Input
                   id="platform-name"
                   value={settings.platformName}
                   onChange={(e) => update('platformName', e.target.value)}
-                  placeholder="Bosy Affiliate"
+                  placeholder={t('admin.settings.placeholderPlatformName')}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="support-email">Support Email</Label>
+                <Label htmlFor="support-email">{t('admin.settings.platform.supportEmail')}</Label>
                 <Input
                   id="support-email"
                   type="email"
                   value={settings.supportEmail}
                   onChange={(e) => update('supportEmail', e.target.value)}
-                  placeholder="support@example.com"
+                  placeholder={t('admin.settings.placeholderEmail')}
+                  dir="ltr"
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="min-withdrawal">Minimum Withdrawal Amount</Label>
+                <Label htmlFor="min-withdrawal">{t('admin.settings.platform.minWithdrawal')}</Label>
                 <Input
                   id="min-withdrawal"
                   type="number"
@@ -268,16 +269,17 @@ export function AdminSettings() {
                   onChange={(e) => update('minWithdrawal', e.target.value)}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Marketers must accumulate at least this amount before requesting a payout.
+                  {t('admin.settings.minWithdrawalHint')}
                 </p>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="currency">Currency</Label>
+                <Label htmlFor="currency">{t('admin.settings.platform.currency')}</Label>
                 <Input
                   id="currency"
                   value={settings.currency}
                   onChange={(e) => update('currency', e.target.value)}
-                  placeholder="EGP"
+                  placeholder={t('admin.settings.placeholderCurrency')}
+                  dir="ltr"
                 />
               </div>
             </CardContent>
@@ -285,30 +287,30 @@ export function AdminSettings() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Feature Toggles</CardTitle>
-              <CardDescription>Enable or disable platform-wide features.</CardDescription>
+              <CardTitle className="text-base">{t('admin.settings.featureTogglesTitle')}</CardTitle>
+              <CardDescription>{t('admin.settings.featureTogglesDesc')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <ToggleRow
                 icon={Users}
-                title="Public Marketer Signup"
-                description="Allow new marketers to register without an invite."
+                title={t('admin.settings.publicSignupTitle')}
+                description={t('admin.settings.publicSignupDesc')}
                 checked={settings.enableMarketerSignup}
                 onCheckedChange={(v) => update('enableMarketerSignup', v)}
               />
               <Separator />
               <ToggleRow
                 icon={Package}
-                title="Commission Orders"
-                description="Permit marketers to submit commission-based custom orders."
+                title={t('admin.settings.commissionOrdersTitle')}
+                description={t('admin.settings.commissionOrdersDesc')}
                 checked={settings.enableCommissionOrders}
                 onCheckedChange={(v) => update('enableCommissionOrders', v)}
               />
               <Separator />
               <ToggleRow
                 icon={ShieldCheck}
-                title="Maintenance Mode"
-                description="Show a maintenance banner to marketers. Admins retain full access."
+                title={t('admin.settings.maintenanceTitle')}
+                description={t('admin.settings.maintenanceDesc')}
                 checked={settings.maintenanceMode}
                 onCheckedChange={(v) => update('maintenanceMode', v)}
                 destructive
@@ -318,7 +320,7 @@ export function AdminSettings() {
 
           <div className="flex justify-end">
             <Button variant="ghost" onClick={handleReset}>
-              Reset to defaults
+              {t('admin.settings.resetToDefaults')}
             </Button>
           </div>
         </TabsContent>
@@ -329,15 +331,15 @@ export function AdminSettings() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <TrendingUp className="h-4 w-4 text-primary" />
-                How Commission Works
+                {t('admin.settings.commission.title')}
               </CardTitle>
               <CardDescription>
-                Read-only explanation of the platform&apos;s commission model.
+                {t('admin.settings.commission.desc')}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">
-                Bosy Affiliate supports two order types — each with a distinct profit calculation:
+                {t('admin.settings.commission.intro')}
               </p>
 
               <div className="grid gap-3 sm:grid-cols-2">
@@ -345,17 +347,16 @@ export function AdminSettings() {
                   <CardContent className="p-4">
                     <div className="mb-2 flex items-center gap-2">
                       <Package className="h-4 w-4 text-emerald-700" />
-                      <h4 className="text-sm font-semibold">Product Orders</h4>
+                      <h4 className="text-sm font-semibold">{t('admin.settings.commission.productTitle')}</h4>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      The marketer sells a product from the catalogue at a chosen selling price. The profit
-                      is fixed and known upfront:
+                      {t('admin.settings.commission.productDesc')}
                     </p>
-                    <div className="mt-3 rounded-md bg-white p-2 font-mono text-xs text-foreground">
-                      profit = sellingPrice − finalPrice
+                    <div dir="ltr" className="mt-3 rounded-md bg-white p-2 font-mono text-xs text-foreground text-start">
+                      {t('admin.settings.commission.productFormula')}
                     </div>
                     <p className="mt-2 text-xs text-muted-foreground">
-                      Where <code className="font-mono">finalPrice = basePrice × (1 − discount)</code>.
+                      {t('admin.settings.commission.productFinalPriceNote')}
                     </p>
                   </CardContent>
                 </Card>
@@ -364,17 +365,16 @@ export function AdminSettings() {
                   <CardContent className="p-4">
                     <div className="mb-2 flex items-center gap-2">
                       <DollarSign className="h-4 w-4 text-primary" />
-                      <h4 className="text-sm font-semibold">Commission Orders</h4>
+                      <h4 className="text-sm font-semibold">{t('admin.settings.commission.commissionTitle')}</h4>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      The marketer requests a custom product. Profit is determined by the admin at approval:
+                      {t('admin.settings.commission.commissionDesc')}
                     </p>
-                    <div className="mt-3 rounded-md bg-white p-2 font-mono text-xs text-foreground">
-                      profit = sellingPrice − actualCost
+                    <div dir="ltr" className="mt-3 rounded-md bg-white p-2 font-mono text-xs text-foreground text-start">
+                      {t('admin.settings.commission.commissionFormula')}
                     </div>
                     <p className="mt-2 text-xs text-muted-foreground">
-                      Admin sets the <code className="font-mono">actualCost</code> based on real supplier
-                      pricing. Marketer sees the profit only after approval.
+                      {t('admin.settings.commission.commissionAdminNote')}
                     </p>
                   </CardContent>
                 </Card>
@@ -385,18 +385,18 @@ export function AdminSettings() {
               <div className="grid gap-3 sm:grid-cols-3">
                 <InfoTile
                   icon={Wallet}
-                  title="Earning Lifecycle"
-                  text="Pending → Available after delivery → Completed. Marketers cannot withdraw pending earnings."
+                  title={t('admin.settings.commission.earningLifecycleTitle')}
+                  text={t('admin.settings.commission.earningLifecycleText')}
                 />
                 <InfoTile
                   icon={ShieldCheck}
-                  title="Approval Required"
-                  text="All commission orders require admin approval. Rejection includes a reason for transparency."
+                  title={t('admin.settings.commission.approvalRequiredTitle')}
+                  text={t('admin.settings.commission.approvalRequiredText')}
                 />
                 <InfoTile
                   icon={TrendingUp}
-                  title="Profit Calculation"
-                  text="Profit is always marketer-facing. Cost data stays admin-only."
+                  title={t('admin.settings.commission.profitCalcTitle')}
+                  text={t('admin.settings.commission.profitCalcText')}
                 />
               </div>
             </CardContent>
@@ -409,18 +409,18 @@ export function AdminSettings() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Server className="h-4 w-4 text-primary" />
-                Application Information
+                {t('admin.settings.system.appInfoTitle')}
               </CardTitle>
-              <CardDescription>Build and runtime details.</CardDescription>
+              <CardDescription>{t('admin.settings.system.appInfoDesc')}</CardDescription>
             </CardHeader>
             <CardContent>
               <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
-                <InfoRow label="Application" value="Bosy Affiliate Platform" />
-                <InfoRow label="Version" value="1.0.0" mono />
-                <InfoRow label="Framework" value="Next.js 16 (App Router)" />
-                <InfoRow label="Language" value="TypeScript 5" />
-                <InfoRow label="UI Library" value="shadcn/ui + Tailwind CSS 4" />
-                <InfoRow label="Database" value="SQLite (Prisma ORM)" />
+                <InfoRow label={t('admin.settings.system.applicationLabel')} value={t('admin.settings.system.applicationValue')} />
+                <InfoRow label={t('admin.settings.system.version')} value={t('admin.settings.system.versionValue')} mono />
+                <InfoRow label={t('admin.settings.system.frameworkLabel')} value={t('admin.settings.system.frameworkValue')} />
+                <InfoRow label={t('admin.settings.system.languageLabel')} value={t('admin.settings.system.languageValue')} />
+                <InfoRow label={t('admin.settings.system.uiLibraryLabel')} value={t('admin.settings.system.uiLibraryValue')} />
+                <InfoRow label={t('admin.settings.system.databaseLabel')} value={t('admin.settings.system.databaseValue')} />
               </dl>
             </CardContent>
           </Card>
@@ -429,32 +429,32 @@ export function AdminSettings() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Database className="h-4 w-4 text-primary" />
-                Database Status
+                {t('admin.settings.system.dbStatusTitle')}
               </CardTitle>
-              <CardDescription>Live connection health and storage.</CardDescription>
+              <CardDescription>{t('admin.settings.system.dbStatusDesc')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex items-center justify-between rounded-lg border border-emerald-300/60 bg-emerald-50/40 p-3">
                 <div className="flex items-center gap-3">
                   <CircleCheck className="h-5 w-5 text-emerald-600" />
                   <div>
-                    <p className="text-sm font-medium">Connection Healthy</p>
-                    <p className="text-xs text-muted-foreground">Last checked just now</p>
+                    <p className="text-sm font-medium">{t('admin.settings.system.connectionHealthy')}</p>
+                    <p className="text-xs text-muted-foreground">{t('admin.settings.system.lastCheckedJustNow')}</p>
                   </div>
                 </div>
                 <Badge variant="outline" className="border-emerald-300 text-emerald-700">
-                  Online
+                  {t('admin.settings.system.online')}
                 </Badge>
               </div>
               <div className="flex items-center justify-between rounded-lg border p-3">
                 <div className="flex items-center gap-3">
                   <HardDrive className="h-5 w-5 text-muted-foreground" />
                   <div>
-                    <p className="text-sm font-medium">Storage Engine</p>
-                    <p className="text-xs text-muted-foreground">SQLite file-based</p>
+                    <p className="text-sm font-medium">{t('admin.settings.system.storageEngine')}</p>
+                    <p className="text-xs text-muted-foreground">{t('admin.settings.system.sqliteFile')}</p>
                   </div>
                 </div>
-                <span className="font-mono text-xs text-muted-foreground">prisma/schema.prisma</span>
+                <span dir="ltr" className="font-mono text-xs text-muted-foreground">prisma/schema.prisma</span>
               </div>
             </CardContent>
           </Card>
@@ -463,9 +463,9 @@ export function AdminSettings() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Boxes className="h-4 w-4 text-primary" />
-                Total Records
+                {t('admin.settings.system.totalRecordsTitle')}
               </CardTitle>
-              <CardDescription>Live counts from the database.</CardDescription>
+              <CardDescription>{t('admin.settings.system.totalRecordsDesc')}</CardDescription>
             </CardHeader>
             <CardContent>
               {statsLoading ? (
@@ -476,14 +476,14 @@ export function AdminSettings() {
                 </div>
               ) : stats ? (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <StatTile icon={Package} label="Products" value={stats.products} />
-                  <StatTile icon={ShoppingCart} label="Orders" value={stats.orders} />
-                  <StatTile icon={Users} label="Marketers" value={stats.marketers} />
-                  <StatTile icon={Boxes} label="Categories" value={stats.categories} />
+                  <StatTile icon={Package} label={t('admin.settings.system.statProducts')} value={stats.products} />
+                  <StatTile icon={ShoppingCart} label={t('admin.settings.system.statOrders')} value={stats.orders} />
+                  <StatTile icon={Users} label={t('admin.settings.system.statMarketers')} value={stats.marketers} />
+                  <StatTile icon={Boxes} label={t('admin.settings.system.statCategories')} value={stats.categories} />
                 </div>
               ) : (
                 <p className="py-6 text-center text-sm text-muted-foreground">
-                  Unable to load record counts.
+                  {t('admin.settings.system.unableToLoadCounts')}
                 </p>
               )}
             </CardContent>
@@ -558,7 +558,7 @@ function InfoRow({ label, value, mono }: { label: string; value: string; mono?: 
   return (
     <div className="flex items-center justify-between border-b pb-2 last:border-b-0 last:pb-0">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className={`text-sm font-medium ${mono ? 'font-mono' : ''}`}>{value}</dd>
+      <dd className={`text-sm font-medium ${mono ? 'font-mono' : ''}`} dir={mono ? 'ltr' : undefined}>{value}</dd>
     </div>
   )
 }

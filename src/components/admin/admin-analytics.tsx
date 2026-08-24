@@ -25,6 +25,7 @@ import {
 } from 'recharts'
 import { toast } from 'sonner'
 import { formatEGP, formatNumber } from '@/lib/status-config'
+import { useT } from '@/hooks/use-t'
 import {
   BarChart3, TrendingUp, Eye, Trophy, Package, DollarSign,
   ShoppingCart, Users, Image as ImageIcon, Activity, Percent,
@@ -101,6 +102,7 @@ const PIE_COLORS = [
 ]
 
 export function AdminAnalytics() {
+  const { t, locale } = useT()
   const [data, setData] = useState<AdminAnalyticsData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -112,17 +114,17 @@ export function AdminAnalytics() {
       const res = await fetch('/api/analytics/admin')
       if (!res.ok) {
         const j = await res.json().catch(() => null)
-        throw new Error(j?.error || 'Failed to load analytics')
+        throw new Error(j?.error || t('admin.analytics.unableToLoad'))
       }
       const json = await res.json()
       setData(json)
     } catch (e: any) {
-      setError(e.message || 'Failed to load analytics')
-      toast.error(e.message || 'Failed to load analytics')
+      setError(e.message || t('admin.analytics.unableToLoad'))
+      toast.error(e.message || t('admin.analytics.unableToLoad'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     load()
@@ -131,10 +133,10 @@ export function AdminAnalytics() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Analytics" description="Performance insights for the last 7 days" icon={BarChart3} />
+        <PageHeader title={t('admin.analytics.title')} description={t('admin.analytics.subtitle')} icon={BarChart3} />
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Activity className="h-4 w-4 animate-pulse text-primary" />
-          Loading analytics...
+          {t('admin.analytics.loading')}
         </div>
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -153,11 +155,11 @@ export function AdminAnalytics() {
   if (error || !data) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Analytics" description="Performance insights for the last 7 days" icon={BarChart3} />
+        <PageHeader title={t('admin.analytics.title')} description={t('admin.analytics.subtitle')} icon={BarChart3} />
         <EmptyState
           icon={Activity}
-          title="Unable to load analytics"
-          description={error || 'Please try again later.'}
+          title={t('admin.analytics.unableToLoad')}
+          description={error || t('common.tryAgainLater')}
         />
       </div>
     )
@@ -167,14 +169,14 @@ export function AdminAnalytics() {
 
   // Order status distribution from KPIs
   const statusDistribution = [
-    { name: 'Pending', value: kpis.pendingOrders, color: PIE_COLORS[0] },
-    { name: 'Completed', value: kpis.completedOrders, color: PIE_COLORS[1] },
+    { name: t('status.order.PENDING'), value: kpis.pendingOrders, color: PIE_COLORS[0] },
+    { name: t('status.order.DELIVERED'), value: kpis.completedOrders, color: PIE_COLORS[1] },
     {
-      name: 'In Progress',
+      name: t('admin.analytics.inProgress'),
       value: Math.max(0, kpis.totalOrders - kpis.pendingOrders - kpis.completedOrders - kpis.cancelledOrders),
       color: PIE_COLORS[2],
     },
-    { name: 'Cancelled', value: kpis.cancelledOrders, color: PIE_COLORS[3] },
+    { name: t('status.order.CANCELLED'), value: kpis.cancelledOrders, color: PIE_COLORS[3] },
   ].filter((s) => s.value > 0)
 
   const totalForDist = statusDistribution.reduce((s, x) => s + x.value, 0) || 1
@@ -187,7 +189,7 @@ export function AdminAnalytics() {
 
   // Top products bar chart data (using best sellers)
   const topProductsChartData = bestSellingProducts.map((b) => {
-    const name = b.product?.name || 'Unknown'
+    const name = b.product?.name || t('admin.analytics.unknownProduct')
     return {
       name: name.length > 14 ? name.slice(0, 12) + '…' : name,
       orders: b._count,
@@ -197,12 +199,12 @@ export function AdminAnalytics() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Analytics"
-        description="Performance insights for the last 7 days"
+        title={t('admin.analytics.title')}
+        description={t('admin.analytics.subtitle')}
         icon={BarChart3}
         action={
           <Badge variant="outline" className="border-primary/30 text-primary bg-primary/10">
-            Last 7 days
+            {t('admin.analytics.last7daysBadge')}
           </Badge>
         }
       />
@@ -210,32 +212,32 @@ export function AdminAnalytics() {
       {/* KPI cards */}
       <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
-          title="Total Sales (7d)"
-          value={formatEGP(totalRevenue)}
+          title={t('admin.analytics.totalSales7d')}
+          value={formatEGP(totalRevenue, locale)}
           icon={DollarSign}
           variant="gold"
-          subtitle="From recent orders"
+          subtitle={t('admin.analytics.totalSalesSub')}
         />
         <KpiCard
-          title="Orders (7d)"
-          value={formatNumber(totalOrders)}
+          title={t('admin.analytics.orders7d')}
+          value={formatNumber(totalOrders, locale)}
           icon={ShoppingCart}
           variant="default"
-          subtitle="Placed recently"
+          subtitle={t('admin.analytics.orders7dSub')}
         />
         <KpiCard
-          title="Active Marketers"
-          value={formatNumber(kpis.activeMarketers)}
+          title={t('admin.kpi.activeMarketers')}
+          value={formatNumber(kpis.activeMarketers, locale)}
           icon={Users}
           variant="default"
-          subtitle={`${kpis.totalMarketers} total`}
+          subtitle={t('admin.analytics.totalShort', { count: formatNumber(kpis.totalMarketers, locale) })}
         />
         <KpiCard
-          title="Avg Conversion"
+          title={t('admin.analytics.avgConversion')}
           value={`${avgConversion.toFixed(1)}%`}
           icon={Percent}
           variant="gold"
-          subtitle="Top 5 viewed"
+          subtitle={t('admin.analytics.avgConversionSub')}
         />
       </div>
 
@@ -244,16 +246,16 @@ export function AdminAnalytics() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <TrendingUp className="h-4 w-4 text-primary" />
-            Revenue & Orders Over Time
+            {t('admin.charts.revenueOrders')}
           </CardTitle>
-          <CardDescription>Daily order count and revenue trend (last 7 days)</CardDescription>
+          <CardDescription>{t('admin.analytics.revenueOrdersDesc')}</CardDescription>
         </CardHeader>
         <CardContent>
           {ordersByDay.length === 0 ? (
             <EmptyState
               icon={Activity}
-              title="No data yet"
-              description="Order activity will appear here once orders are placed."
+              title={t('admin.analytics.noDataYet')}
+              description={t('admin.analytics.noDataDesc')}
               className="py-8"
             />
           ) : (
@@ -286,7 +288,7 @@ export function AdminAnalytics() {
                   yAxisId="left"
                   type="monotone"
                   dataKey="count"
-                  name="Orders"
+                  name={t('common.orders')}
                   stroke={CHART_COLORS.primary}
                   fill="url(#colorOrders)"
                   strokeWidth={2}
@@ -295,7 +297,7 @@ export function AdminAnalytics() {
                   yAxisId="right"
                   type="monotone"
                   dataKey="revenue"
-                  name="Revenue (EGP)"
+                  name={t('admin.analytics.col.revenue')}
                   stroke={CHART_COLORS.secondary}
                   fill="url(#colorRevenue)"
                   strokeWidth={2}
@@ -313,16 +315,16 @@ export function AdminAnalytics() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Activity className="h-4 w-4 text-primary" />
-              Order Status Distribution
+              {t('admin.charts.orderStatus')}
             </CardTitle>
-            <CardDescription>All-time breakdown by status</CardDescription>
+            <CardDescription>{t('admin.analytics.noOrdersDesc')}</CardDescription>
           </CardHeader>
           <CardContent>
             {statusDistribution.length === 0 ? (
               <EmptyState
                 icon={Activity}
-                title="No orders yet"
-                description="Status distribution will appear here."
+                title={t('admin.analytics.noOrdersYet')}
+                description={t('admin.analytics.noOrdersDesc')}
                 className="py-8"
               />
             ) : (
@@ -362,8 +364,8 @@ export function AdminAnalytics() {
                         <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
                         <span className="text-sm text-muted-foreground">{s.name}</span>
                       </div>
-                      <div className="text-right">
-                        <p className="text-sm font-semibold tabular-nums">{s.value}</p>
+                      <div className="text-end">
+                        <p className="text-sm font-semibold tabular-nums">{formatNumber(s.value, locale)}</p>
                         <p className="text-[10px] text-muted-foreground">
                           {((s.value / totalForDist) * 100).toFixed(1)}%
                         </p>
@@ -381,16 +383,16 @@ export function AdminAnalytics() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Trophy className="h-4 w-4 text-primary" />
-              Top Products by Orders
+              {t('admin.analytics.topProductsTitle')}
             </CardTitle>
-            <CardDescription>Best selling products by delivered order count</CardDescription>
+            <CardDescription>{t('admin.analytics.topProductsDesc')}</CardDescription>
           </CardHeader>
           <CardContent>
             {topProductsChartData.length === 0 ? (
               <EmptyState
                 icon={Package}
-                title="No sales yet"
-                description="Top products will appear here once orders are delivered."
+                title={t('admin.analytics.noSalesYet')}
+                description={t('admin.analytics.noSalesDesc')}
                 className="py-8"
               />
             ) : (
@@ -408,7 +410,7 @@ export function AdminAnalytics() {
                       fontSize: 12,
                     }}
                   />
-                  <Bar dataKey="orders" name="Orders" fill={CHART_COLORS.primary} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="orders" name={t('common.orders')} fill={CHART_COLORS.primary} radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -423,16 +425,16 @@ export function AdminAnalytics() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Trophy className="h-4 w-4 text-primary" />
-              Best Selling Products
+              {t('admin.charts.bestSelling')}
             </CardTitle>
-            <CardDescription>Top 5 by delivered order count</CardDescription>
+            <CardDescription>{t('admin.analytics.bestSellingDesc')}</CardDescription>
           </CardHeader>
           <CardContent>
             {bestSellingProducts.length === 0 ? (
               <EmptyState
                 icon={Package}
-                title="No sales yet"
-                description="Best sellers will appear here once orders are delivered."
+                title={t('admin.analytics.noSalesYet')}
+                description={t('admin.analytics.noSalesDesc')}
                 className="py-8"
               />
             ) : (
@@ -441,8 +443,8 @@ export function AdminAnalytics() {
                   <TableHeader>
                     <TableRow className="bg-muted/40">
                       <TableHead className="w-12">#</TableHead>
-                      <TableHead>Product</TableHead>
-                      <TableHead className="text-right">Orders</TableHead>
+                      <TableHead>{t('admin.analytics.col.product')}</TableHead>
+                      <TableHead className="text-end">{t('admin.analytics.col.ordersCount')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -455,18 +457,17 @@ export function AdminAnalytics() {
                             <div className="flex items-center gap-2.5">
                               <div className="h-9 w-9 shrink-0 overflow-hidden rounded-md bg-muted">
                                 {imgs[0] ? (
-                                   
-                                  <img src={imgs[0]} alt={b.product?.name || 'Product'} className="h-full w-full object-cover" />
+                                  <img src={imgs[0]} alt={b.product?.name || t('common.product')} className="h-full w-full object-cover" />
                                 ) : (
                                   <div className="flex h-full w-full items-center justify-center text-muted-foreground">
                                     <ImageIcon className="h-4 w-4" />
                                   </div>
                                 )}
                               </div>
-                              <span className="truncate text-sm font-medium">{b.product?.name || 'Unknown product'}</span>
+                              <span className="truncate text-sm font-medium">{b.product?.name || t('admin.analytics.unknownProduct')}</span>
                             </div>
                           </TableCell>
-                          <TableCell className="text-right font-semibold tabular-nums">{b._count}</TableCell>
+                          <TableCell className="text-end font-semibold tabular-nums">{formatNumber(b._count, locale)}</TableCell>
                         </TableRow>
                       )
                     })}
@@ -482,16 +483,16 @@ export function AdminAnalytics() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Eye className="h-4 w-4 text-primary" />
-              Most Viewed Products
+              {t('admin.charts.mostViewed')}
             </CardTitle>
-            <CardDescription>Top 5 by views with conversion stats</CardDescription>
+            <CardDescription>{t('admin.analytics.mostViewedDesc')}</CardDescription>
           </CardHeader>
           <CardContent>
             {mostViewedProducts.length === 0 ? (
               <EmptyState
                 icon={Eye}
-                title="No views yet"
-                description="Products with the most views will appear here."
+                title={t('admin.analytics.noViewsYet')}
+                description={t('admin.analytics.noViewsDesc')}
                 className="py-8"
               />
             ) : (
@@ -500,10 +501,10 @@ export function AdminAnalytics() {
                   <TableHeader>
                     <TableRow className="bg-muted/40">
                       <TableHead className="w-12">#</TableHead>
-                      <TableHead>Product</TableHead>
-                      <TableHead className="text-right">Views</TableHead>
-                      <TableHead className="text-right">Sales</TableHead>
-                      <TableHead className="text-right">Conv.</TableHead>
+                      <TableHead>{t('admin.analytics.col.product')}</TableHead>
+                      <TableHead className="text-end">{t('admin.analytics.col.views')}</TableHead>
+                      <TableHead className="text-end">{t('admin.analytics.col.sales')}</TableHead>
+                      <TableHead className="text-end">{t('admin.analytics.col.conversion')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -516,7 +517,6 @@ export function AdminAnalytics() {
                             <div className="flex items-center gap-2.5">
                               <div className="h-9 w-9 shrink-0 overflow-hidden rounded-md bg-muted">
                                 {imgs[0] ? (
-                                   
                                   <img src={imgs[0]} alt={p.name} className="h-full w-full object-cover" />
                                 ) : (
                                   <div className="flex h-full w-full items-center justify-center text-muted-foreground">
@@ -527,9 +527,9 @@ export function AdminAnalytics() {
                               <span className="truncate text-sm font-medium max-w-[140px]">{p.name}</span>
                             </div>
                           </TableCell>
-                          <TableCell className="text-right tabular-nums">{formatNumber(p.views)}</TableCell>
-                          <TableCell className="text-right tabular-nums">{formatNumber(p.salesCount)}</TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-end tabular-nums">{formatNumber(p.views, locale)}</TableCell>
+                          <TableCell className="text-end tabular-nums">{formatNumber(p.salesCount, locale)}</TableCell>
+                          <TableCell className="text-end">
                             <Badge variant="outline" className="border-primary/30 text-primary bg-primary/10">
                               {p.conversionRate.toFixed(1)}%
                             </Badge>
@@ -550,30 +550,32 @@ export function AdminAnalytics() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Users className="h-4 w-4 text-primary" />
-            Marketer Performance Summary
+            {t('admin.analytics.marketerPerformanceTitle')}
           </CardTitle>
-          <CardDescription>Aggregate earnings across all marketers</CardDescription>
+          <CardDescription>{t('admin.analytics.marketerPerformanceDesc')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 grid-cols-1 sm:grid-cols-3">
             <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
-              <p className="text-xs font-medium text-muted-foreground">Total Marketer Earnings</p>
-              <p className="mt-2 text-2xl font-bold text-foreground">{formatEGP(kpis.totalMarketerEarnings)}</p>
-              <p className="mt-1 text-xs text-muted-foreground">All-time across all marketers</p>
+              <p className="text-xs font-medium text-muted-foreground">{t('admin.kpi.totalMarketerEarnings')}</p>
+              <p dir="ltr" className="mt-2 text-2xl font-bold text-foreground text-start">{formatEGP(kpis.totalMarketerEarnings, locale)}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t('admin.analytics.totalMarketerEarningsAllTime')}</p>
             </div>
             <div className="rounded-xl border border-amber-300/40 bg-amber-50 p-4">
-              <p className="text-xs font-medium text-muted-foreground">Pending Earnings</p>
-              <p className="mt-2 text-2xl font-bold text-amber-900">{formatEGP(kpis.pendingMarketerEarnings)}</p>
-              <p className="mt-1 text-xs text-muted-foreground">Awaiting order delivery</p>
+              <p className="text-xs font-medium text-muted-foreground">{t('admin.kpi.pendingEarnings')}</p>
+              <p dir="ltr" className="mt-2 text-2xl font-bold text-amber-900 text-start">{formatEGP(kpis.pendingMarketerEarnings, locale)}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t('admin.analytics.pendingEarningsSub')}</p>
             </div>
             <div className="rounded-xl border border-emerald-300/40 bg-emerald-50 p-4">
-              <p className="text-xs font-medium text-muted-foreground">Active Marketers</p>
-              <p className="mt-2 text-2xl font-bold text-emerald-900">
-                {formatNumber(kpis.activeMarketers)}
-                <span className="ml-1 text-sm font-medium text-muted-foreground">/ {formatNumber(kpis.totalMarketers)}</span>
+              <p className="text-xs font-medium text-muted-foreground">{t('admin.kpi.activeMarketers')}</p>
+              <p dir="ltr" className="mt-2 text-2xl font-bold text-emerald-900 text-start">
+                {formatNumber(kpis.activeMarketers, locale)}
+                <span className="ms-1 text-sm font-medium text-muted-foreground">/ {formatNumber(kpis.totalMarketers, locale)}</span>
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {kpis.pendingMarketers > 0 ? `${kpis.pendingMarketers} pending approval` : 'All approved'}
+                {kpis.pendingMarketers > 0
+                  ? t('admin.analytics.pendingApprovalCount', { count: formatNumber(kpis.pendingMarketers, locale) })
+                  : t('admin.analytics.allApproved')}
               </p>
             </div>
           </div>

@@ -17,6 +17,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useAuthStore } from '@/stores/auth-store'
+import { useT } from '@/hooks/use-t'
 import {
   AreaChart, Area,
   XAxis, YAxis,
@@ -98,6 +99,7 @@ const CHART_SECONDARY = '#5b0a19'
 
 export function AdminDashboard() {
   const { user } = useAuthStore()
+  const { t, locale } = useT()
   const [data, setData] = useState<AdminAnalyticsData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -109,28 +111,31 @@ export function AdminDashboard() {
       const res = await fetch('/api/analytics/admin')
       if (!res.ok) {
         const j = await res.json().catch(() => null)
-        throw new Error(j?.error || 'Failed to load dashboard data')
+        throw new Error(j?.error || t('admin.dashboard.unableToLoad'))
       }
       const json = await res.json()
       setData(json)
     } catch (e: any) {
-      setError(e.message || 'Failed to load dashboard data')
-      toast.error(e.message || 'Failed to load dashboard data')
+      setError(e.message || t('admin.dashboard.unableToLoad'))
+      toast.error(e.message || t('admin.dashboard.unableToLoad'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     load()
   }, [load])
 
-  const greeting = user?.name ? `Welcome back, ${user.name.split(' ')[0]}!` : 'Welcome back!'
+  const firstName = user?.name?.split(' ')[0] || ''
+  const greeting = firstName
+    ? t('admin.dashboard.greeting', { name: firstName })
+    : t('common.welcome')
 
   if (loading) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Dashboard" description={greeting} />
+        <PageHeader title={t('nav.dashboard')} description={greeting} />
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-[120px] rounded-xl" />
@@ -151,23 +156,22 @@ export function AdminDashboard() {
   if (error || !data) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Dashboard" description={greeting} />
+        <PageHeader title={t('nav.dashboard')} description={greeting} />
         <EmptyState
           icon={Activity}
-          title="Unable to load dashboard"
-          description={error || 'Please try again later.'}
+          title={t('admin.dashboard.unableToLoad')}
+          description={error || t('admin.dashboard.tryAgainLater')}
         />
       </div>
     )
   }
 
   const { kpis, ordersByDay, bestSellingProducts, mostViewedProducts, recentMarketers } = data
-  const totalQuickStat = kpis.activeProducts + kpis.completedOrders + kpis.cancelledOrders
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Dashboard"
+        title={t('nav.dashboard')}
         description={greeting}
         icon={Activity}
       />
@@ -175,46 +179,46 @@ export function AdminDashboard() {
       {/* KPI cards */}
       <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <KpiCard
-          title="Total Sales"
-          value={formatEGP(kpis.totalSales)}
+          title={t('admin.kpi.totalSales')}
+          value={formatEGP(kpis.totalSales, locale)}
           icon={DollarSign}
           variant="gold"
-          subtitle="All-time revenue"
+          subtitle={t('admin.dashboard.allTimeRevenue')}
         />
         <KpiCard
-          title="Total Orders"
-          value={formatNumber(kpis.totalOrders)}
+          title={t('admin.kpi.totalOrders')}
+          value={formatNumber(kpis.totalOrders, locale)}
           icon={ShoppingCart}
           variant="default"
-          subtitle="All orders"
+          subtitle={t('admin.dashboard.allOrdersSub')}
         />
         <KpiCard
-          title="Pending Orders"
-          value={formatNumber(kpis.pendingOrders)}
+          title={t('admin.kpi.pendingOrders')}
+          value={formatNumber(kpis.pendingOrders, locale)}
           icon={Clock}
           variant="gold"
-          subtitle="Needs review"
+          subtitle={t('admin.kpi.pendingOrdersSub')}
         />
         <KpiCard
-          title="Total Marketers"
-          value={formatNumber(kpis.totalMarketers)}
+          title={t('admin.kpi.totalMarketers')}
+          value={formatNumber(kpis.totalMarketers, locale)}
           icon={Users}
           variant="default"
-          subtitle={`${kpis.activeMarketers} active`}
+          subtitle={t('admin.dashboard.activeCount', { count: kpis.activeMarketers })}
         />
         <KpiCard
-          title="Pending Marketers"
-          value={formatNumber(kpis.pendingMarketers)}
+          title={t('admin.kpi.pendingMarketers')}
+          value={formatNumber(kpis.pendingMarketers, locale)}
           icon={UserPlus}
           variant="gold"
-          subtitle="Awaiting approval"
+          subtitle={t('admin.kpi.pendingMarketersSub')}
         />
         <KpiCard
-          title="Total Products"
-          value={formatNumber(kpis.totalProducts)}
+          title={t('admin.kpi.totalProducts')}
+          value={formatNumber(kpis.totalProducts, locale)}
           icon={Package}
           variant="default"
-          subtitle={`${kpis.activeProducts} active`}
+          subtitle={t('admin.dashboard.activeCount', { count: kpis.activeProducts })}
         />
       </div>
 
@@ -225,16 +229,16 @@ export function AdminDashboard() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-primary" />
-              Orders & Revenue (Last 7 Days)
+              {t('admin.charts.ordersRevenue')}
             </CardTitle>
-            <CardDescription>Daily order count and revenue trend</CardDescription>
+            <CardDescription>{t('admin.dashboard.dailyTrend')}</CardDescription>
           </CardHeader>
           <CardContent>
             {ordersByDay.length === 0 ? (
               <EmptyState
                 icon={Activity}
-                title="No data yet"
-                description="Order activity will appear here once orders are placed."
+                title={t('admin.dashboard.noData')}
+                description={t('admin.dashboard.noDataDesc')}
                 className="py-8"
               />
             ) : (
@@ -266,7 +270,7 @@ export function AdminDashboard() {
                     yAxisId="left"
                     type="monotone"
                     dataKey="count"
-                    name="Orders"
+                    name={t('admin.dashboard.orders')}
                     stroke={CHART_PRIMARY}
                     fill="url(#colorOrders)"
                     strokeWidth={2}
@@ -275,7 +279,7 @@ export function AdminDashboard() {
                     yAxisId="right"
                     type="monotone"
                     dataKey="revenue"
-                    name="Revenue"
+                    name={t('admin.dashboard.revenue')}
                     stroke={CHART_SECONDARY}
                     fill="url(#colorRevenue)"
                     strokeWidth={2}
@@ -286,11 +290,11 @@ export function AdminDashboard() {
             <div className="mt-3 flex items-center gap-4 text-xs text-muted-foreground">
               <div className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ background: CHART_PRIMARY }} />
-                Orders
+                {t('admin.dashboard.orders')}
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ background: CHART_SECONDARY }} />
-                Revenue (EGP)
+                {t('admin.dashboard.revenue')}
               </div>
             </div>
           </CardContent>
@@ -299,15 +303,15 @@ export function AdminDashboard() {
         {/* Right (1/3) - Quick stats */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Quick Stats</CardTitle>
-            <CardDescription>Snapshot of platform activity</CardDescription>
+            <CardTitle className="text-base">{t('admin.quickStats')}</CardTitle>
+            <CardDescription>{t('admin.dashboard.snapshot')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <QuickStatRow label="Active Products" value={formatNumber(kpis.activeProducts)} icon={Package} />
-            <QuickStatRow label="Completed Orders" value={formatNumber(kpis.completedOrders)} icon={TrendingUp} positive />
-            <QuickStatRow label="Cancelled Orders" value={formatNumber(kpis.cancelledOrders)} icon={Activity} negative />
-            <QuickStatRow label="Marketer Earnings" value={formatEGP(kpis.totalMarketerEarnings)} icon={DollarSign} />
-            <QuickStatRow label="Pending Earnings" value={formatEGP(kpis.pendingMarketerEarnings)} icon={Clock} />
+            <QuickStatRow label={t('admin.kpi.activeProducts')} value={formatNumber(kpis.activeProducts, locale)} icon={Package} />
+            <QuickStatRow label={t('admin.kpi.completedOrders')} value={formatNumber(kpis.completedOrders, locale)} icon={TrendingUp} positive />
+            <QuickStatRow label={t('admin.kpi.cancelledOrders')} value={formatNumber(kpis.cancelledOrders, locale)} icon={Activity} negative />
+            <QuickStatRow label={t('admin.kpi.totalMarketerEarnings')} value={formatEGP(kpis.totalMarketerEarnings, locale)} icon={DollarSign} />
+            <QuickStatRow label={t('admin.kpi.pendingEarnings')} value={formatEGP(kpis.pendingMarketerEarnings, locale)} icon={Clock} />
           </CardContent>
         </Card>
       </div>
@@ -319,16 +323,16 @@ export function AdminDashboard() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Trophy className="h-4 w-4 text-primary" />
-              Best Selling Products
+              {t('admin.charts.bestSelling')}
             </CardTitle>
-            <CardDescription>Top 5 by delivered order count</CardDescription>
+            <CardDescription>{t('admin.dashboard.top5Delivered')}</CardDescription>
           </CardHeader>
           <CardContent>
             {bestSellingProducts.length === 0 ? (
               <EmptyState
                 icon={Package}
-                title="No sales yet"
-                description="Best sellers will appear here once orders are delivered."
+                title={t('admin.dashboard.noSalesYet')}
+                description={t('admin.dashboard.noSalesDesc')}
                 className="py-8"
               />
             ) : (
@@ -345,8 +349,7 @@ export function AdminDashboard() {
                       </div>
                       <div className="h-10 w-10 shrink-0 overflow-hidden rounded-md bg-muted">
                         {imgs[0] ? (
-                           
-                          <img src={imgs[0]} alt={item.product?.name || 'Product'} className="h-full w-full object-cover" />
+                          <img src={imgs[0]} alt={item.product?.name || t('common.product')} className="h-full w-full object-cover" />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center text-muted-foreground">
                             <ImageIcon className="h-4 w-4" />
@@ -354,8 +357,8 @@ export function AdminDashboard() {
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{item.product?.name || 'Unknown product'}</p>
-                        <p className="text-xs text-muted-foreground">{formatNumber(item._count)} orders</p>
+                        <p className="truncate text-sm font-medium">{item.product?.name || t('admin.dashboard.unknownProduct')}</p>
+                        <p className="text-xs text-muted-foreground">{formatNumber(item._count, locale)} {t('common.orders')}</p>
                       </div>
                       <Badge variant="outline" className="border-primary/30 text-primary bg-primary/10">
                         #{idx + 1}
@@ -373,16 +376,16 @@ export function AdminDashboard() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Eye className="h-4 w-4 text-primary" />
-              Most Viewed Products
+              {t('admin.charts.mostViewed')}
             </CardTitle>
-            <CardDescription>Top 5 by views with conversion stats</CardDescription>
+            <CardDescription>{t('admin.dashboard.top5Views')}</CardDescription>
           </CardHeader>
           <CardContent>
             {mostViewedProducts.length === 0 ? (
               <EmptyState
                 icon={Eye}
-                title="No views yet"
-                description="Products with the most views will appear here."
+                title={t('admin.dashboard.noViewsYet')}
+                description={t('admin.dashboard.noViewsDesc')}
                 className="py-8"
               />
             ) : (
@@ -399,7 +402,6 @@ export function AdminDashboard() {
                       </div>
                       <div className="h-10 w-10 shrink-0 overflow-hidden rounded-md bg-muted">
                         {imgs[0] ? (
-                           
                           <img src={imgs[0]} alt={p.name} className="h-full w-full object-cover" />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center text-muted-foreground">
@@ -410,14 +412,14 @@ export function AdminDashboard() {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{p.name}</p>
                         <p className="text-xs text-muted-foreground">
-                          {formatNumber(p.views)} views · {formatNumber(p.salesCount)} sales
+                          {formatNumber(p.views, locale)} {t('admin.analytics.col.views')} · {formatNumber(p.salesCount, locale)} {t('admin.analytics.col.sales')}
                         </p>
                       </div>
-                      <div className="text-right">
+                      <div className="text-end">
                         <p className="text-sm font-semibold text-primary">
                           {p.conversionRate.toFixed(1)}%
                         </p>
-                        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">conv. rate</p>
+                        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{t('admin.dashboard.convRate')}</p>
                       </div>
                     </div>
                   )
@@ -433,16 +435,16 @@ export function AdminDashboard() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Users className="h-4 w-4 text-primary" />
-            Recent Marketer Registrations
+            {t('admin.charts.recentMarketers')}
           </CardTitle>
-          <CardDescription>5 most recent marketers</CardDescription>
+          <CardDescription>{t('admin.dashboard.recent5Marketers')}</CardDescription>
         </CardHeader>
         <CardContent>
           {recentMarketers.length === 0 ? (
             <EmptyState
               icon={Users}
-              title="No marketers yet"
-              description="New marketer registrations will appear here."
+              title={t('admin.dashboard.noMarketersYet')}
+              description={t('admin.dashboard.noMarketersDesc')}
               className="py-8"
             />
           ) : (
@@ -450,22 +452,22 @@ export function AdminDashboard() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/40">
-                    <TableHead>Name</TableHead>
-                    <TableHead className="hidden sm:table-cell">Email</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Joined</TableHead>
+                    <TableHead>{t('common.name')}</TableHead>
+                    <TableHead className="hidden sm:table-cell">{t('common.email')}</TableHead>
+                    <TableHead>{t('common.status')}</TableHead>
+                    <TableHead className="text-end">{t('admin.marketers.col.joined')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {recentMarketers.map((m) => (
                     <TableRow key={m.id}>
                       <TableCell className="font-medium">{m.name}</TableCell>
-                      <TableCell className="hidden sm:table-cell text-muted-foreground">{m.email}</TableCell>
+                      <TableCell className="hidden sm:table-cell text-muted-foreground" dir="ltr">{m.email}</TableCell>
                       <TableCell>
                         <MarketerStatusBadge status={m.status} />
                       </TableCell>
-                      <TableCell className="text-right text-sm text-muted-foreground">
-                        {formatDate(m.createdAt)}
+                      <TableCell className="text-end text-sm text-muted-foreground">
+                        {formatDate(m.createdAt, locale)}
                       </TableCell>
                     </TableRow>
                   ))}

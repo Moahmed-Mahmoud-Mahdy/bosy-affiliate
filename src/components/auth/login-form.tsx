@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useAuthStore } from '@/stores/auth-store'
+import { useT } from '@/hooks/use-t'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
@@ -11,6 +12,7 @@ import { toast } from 'sonner'
 
 export function LoginForm() {
   const { setUser } = useAuthStore()
+  const { t } = useT()
   const [loading, setLoading] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -27,9 +29,9 @@ export function LoginForm() {
         body: JSON.stringify({ email, password }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Login failed')
+      if (!res.ok) throw new Error(data.error || t('auth.loginFailed'))
       setUser(data.user)
-      toast.success(`Welcome back, ${data.user.name}!`)
+      toast.success(t('auth.welcomeBackName', { name: data.user.name }))
     } catch (err: any) {
       setError(err.message)
     } finally {
@@ -45,8 +47,8 @@ export function LoginForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-1.5">
-        <h2 className="text-2xl font-bold tracking-tight">Welcome back</h2>
-        <p className="text-sm text-muted-foreground">Sign in to your Bosy Affiliate account</p>
+        <h2 className="text-2xl font-bold tracking-tight">{t('auth.login.welcomeBack')}</h2>
+        <p className="text-sm text-muted-foreground">{t('auth.login.subtitle')}</p>
       </div>
 
       {error && (
@@ -57,65 +59,67 @@ export function LoginForm() {
       )}
 
       <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email">{t('common.email')}</Label>
         <div className="relative">
-          <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Mail className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             id="email"
             type="email"
             placeholder="you@example.com"
-            className="pl-9"
+            className="ps-9"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
             autoComplete="email"
+            dir="ltr"
           />
         </div>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="password">Password</Label>
+        <Label htmlFor="password">{t('register.password')}</Label>
         <div className="relative">
-          <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Lock className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             id="password"
             type="password"
             placeholder="••••••••"
-            className="pl-9"
+            className="ps-9"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
             autoComplete="current-password"
+            dir="ltr"
           />
         </div>
       </div>
 
       <Button type="submit" className="w-full bg-brand-brown hover:bg-brand-brown/90 text-brand-cream" disabled={loading}>
-        {loading ? 'Signing in...' : 'Sign In'}
+        {loading ? t('auth.signingIn') : t('common.signIn')}
       </Button>
 
       {/* Demo credentials */}
       <Card className="border-primary/20 bg-primary/5 p-3">
         <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-primary">
           <Sparkles className="h-3.5 w-3.5" />
-          Quick Demo Login
+          {t('auth.demoLogin')}
         </p>
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => fillDemo('admin')}
-            className="rounded-md border bg-card px-3 py-1.5 text-left text-xs transition-colors hover:border-primary"
+            className="rounded-md border bg-card px-3 py-1.5 text-start text-xs transition-colors hover:border-primary"
           >
-            <p className="font-medium">Admin</p>
-            <p className="text-muted-foreground">admin@bosy.com</p>
+            <p className="font-medium">{t('role.admin')}</p>
+            <p className="text-muted-foreground keep-ltr">admin@bosy.com</p>
           </button>
           <button
             type="button"
             onClick={() => fillDemo('marketer')}
-            className="rounded-md border bg-card px-3 py-1.5 text-left text-xs transition-colors hover:border-primary"
+            className="rounded-md border bg-card px-3 py-1.5 text-start text-xs transition-colors hover:border-primary"
           >
-            <p className="font-medium">Marketer</p>
-            <p className="text-muted-foreground">ahmed@marketer.com</p>
+            <p className="font-medium">{t('role.marketer')}</p>
+            <p className="text-muted-foreground keep-ltr">ahmed@marketer.com</p>
           </button>
         </div>
       </Card>

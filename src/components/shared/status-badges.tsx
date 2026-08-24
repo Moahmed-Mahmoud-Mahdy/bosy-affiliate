@@ -1,31 +1,35 @@
 'use client'
 
 import { cn } from '@/lib/utils'
+import { useT } from '@/hooks/use-t'
 import { ORDER_STATUS_CONFIG, PAYMENT_STATUS_CONFIG, MARKETER_STATUS_CONFIG } from '@/lib/status-config'
 
 export function OrderStatusBadge({ status }: { status: string }) {
+  const { t } = useT()
   const config = ORDER_STATUS_CONFIG[status] || { label: status, color: 'bg-gray-100 text-gray-800 border-gray-300' }
   return (
     <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium', config.color)}>
-      {config.label}
+      {t(`status.order.${status}`)}
     </span>
   )
 }
 
 export function PaymentStatusBadge({ status }: { status: string }) {
+  const { t } = useT()
   const config = PAYMENT_STATUS_CONFIG[status] || { label: status, color: 'bg-gray-100 text-gray-800 border-gray-300' }
   return (
     <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium', config.color)}>
-      {config.label}
+      {t(`status.payment.${status}`)}
     </span>
   )
 }
 
 export function MarketerStatusBadge({ status }: { status: string }) {
+  const { t } = useT()
   const config = MARKETER_STATUS_CONFIG[status] || { label: status, color: 'bg-gray-100 text-gray-800 border-gray-300' }
   return (
     <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium', config.color)}>
-      {config.label}
+      {t(`status.marketer.${status}`)}
     </span>
   )
 }

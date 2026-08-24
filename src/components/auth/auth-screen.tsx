@@ -2,23 +2,32 @@
 
 import { useState } from 'react'
 import { useAuthStore } from '@/stores/auth-store'
+import { useT } from '@/hooks/use-t'
 import { LoginForm } from '@/components/auth/login-form'
 import { RegisterForm } from '@/components/auth/register-form'
+import { LanguageSwitcher } from '@/components/shared/language-switcher'
 import { Sparkles, Store, Wallet, TrendingUp, ShieldCheck } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export function AuthScreen() {
   const [mode, setMode] = useState<'login' | 'register'>('login')
-  const { user, refresh } = useAuthStore()
+  const { user } = useAuthStore()
+  const { t } = useT()
 
   // If marketer is pending/rejected, show status screen
   if (user && user.role === 'MARKETER' && (user.status === 'PENDING' || user.status === 'REJECTED')) {
     return <PendingApproval status={user.status} onLogout={async () => {
-      // Clear local state
       await fetch('/api/auth/logout', { method: 'POST' })
       window.location.reload()
     }} />
   }
+
+  const features = [
+    { icon: Store, title: t('auth.feature.marketplace'), desc: t('auth.feature.marketplaceDesc') },
+    { icon: TrendingUp, title: t('auth.feature.price'), desc: t('auth.feature.priceDesc') },
+    { icon: Wallet, title: t('auth.feature.paid'), desc: t('auth.feature.paidDesc') },
+    { icon: ShieldCheck, title: t('auth.feature.secure'), desc: t('auth.feature.secureDesc') },
+  ]
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
@@ -27,35 +36,31 @@ export function AuthScreen() {
         <div className="absolute inset-0 opacity-10" style={{
           backgroundImage: 'radial-gradient(circle at 20% 30%, #b89b5e 0%, transparent 50%), radial-gradient(circle at 80% 70%, #5b0a19 0%, transparent 50%)'
         }} />
-        <div className="absolute top-0 right-0 w-96 h-96 bg-brand-gold/10 rounded-full blur-3xl -mr-32 -mt-32" />
+        <div className="absolute top-0 end-0 w-96 h-96 bg-brand-gold/10 rounded-full blur-3xl -mr-32 -mt-32" />
 
-        <div className="relative z-10">
+        <div className="relative z-10 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-gold">
               <Sparkles className="h-6 w-6 text-brand-brown" />
             </div>
             <div>
               <p className="text-xl font-bold">Bosy</p>
-              <p className="text-xs uppercase tracking-widest text-brand-gold">Affiliate Platform</p>
+              <p className="text-xs uppercase tracking-widest text-brand-gold">{t('auth.brandTagline')}</p>
             </div>
           </div>
+          <LanguageSwitcher />
         </div>
 
         <div className="relative z-10 max-w-md">
           <h1 className="text-4xl font-bold leading-tight">
-            Turn your network into <span className="text-brand-gold">earnings</span>.
+            {t('auth.heroTitle', { highlight: t('auth.heroHighlight') })}
           </h1>
           <p className="mt-4 text-lg text-brand-cream/80">
-            Browse premium products, set your own prices, and earn commissions on every successful delivery.
+            {t('auth.heroSubtitle')}
           </p>
 
           <div className="mt-8 space-y-4">
-            {[
-              { icon: Store, title: 'Browse Marketplace', desc: 'Access curated products to market' },
-              { icon: TrendingUp, title: 'Set Your Price', desc: 'Choose your selling price above base' },
-              { icon: Wallet, title: 'Get Paid', desc: 'Earnings available after delivery' },
-              { icon: ShieldCheck, title: 'Secure Platform', desc: 'Protected by role-based access' },
-            ].map((item) => {
+            {features.map((item) => {
               const Icon = item.icon
               return (
                 <div key={item.title} className="flex items-center gap-4">
@@ -73,12 +78,17 @@ export function AuthScreen() {
         </div>
 
         <div className="relative z-10 text-xs text-brand-cream/40">
-          © 2026 Bosy Affiliate. All rights reserved.
+          {t('auth.copyright')}
         </div>
       </div>
 
       {/* Right side - Auth form */}
-      <div className="flex flex-1 items-center justify-center p-6 sm:p-12 bg-background">
+      <div className="flex flex-1 items-center justify-center p-6 sm:p-12 bg-background relative">
+        {/* Language switcher (mobile) */}
+        <div className="absolute top-4 end-4 lg:hidden">
+          <LanguageSwitcher compact />
+        </div>
+
         <div className="w-full max-w-md">
           {/* Mobile logo */}
           <div className="mb-8 flex items-center justify-center lg:hidden">
@@ -88,7 +98,7 @@ export function AuthScreen() {
               </div>
               <div>
                 <p className="text-lg font-bold">Bosy</p>
-                <p className="text-[10px] uppercase tracking-widest text-primary">Affiliate Platform</p>
+                <p className="text-[10px] uppercase tracking-widest text-primary">{t('auth.brandTagline')}</p>
               </div>
             </div>
           </div>
@@ -102,7 +112,7 @@ export function AuthScreen() {
                 mode === 'login' ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground'
               )}
             >
-              Sign In
+              {t('common.signIn')}
             </button>
             <button
               onClick={() => setMode('register')}
@@ -111,7 +121,7 @@ export function AuthScreen() {
                 mode === 'register' ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground'
               )}
             >
-              Register
+              {t('common.register')}
             </button>
           </div>
 
@@ -123,8 +133,12 @@ export function AuthScreen() {
 }
 
 function PendingApproval({ status, onLogout }: { status: string; onLogout: () => Promise<void> }) {
+  const { t } = useT()
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-6">
+    <div className="min-h-screen flex items-center justify-center bg-background p-6 relative">
+      <div className="absolute top-4 end-4">
+        <LanguageSwitcher compact />
+      </div>
       <div className="max-w-md w-full text-center">
         <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-gold">
           <Sparkles className="h-8 w-8 text-brand-brown" />
@@ -132,17 +146,16 @@ function PendingApproval({ status, onLogout }: { status: string; onLogout: () =>
         <div className="rounded-2xl border bg-card p-8 shadow-sm">
           {status === 'PENDING' ? (
             <>
-              <h1 className="text-2xl font-bold">Account Pending Approval</h1>
+              <h1 className="text-2xl font-bold">{t('auth.pending.title')}</h1>
               <p className="mt-3 text-muted-foreground">
-                Thank you for registering! Your account is currently under review by our admin team.
-                You'll be notified once your account is approved.
+                {t('auth.pending.message')}
               </p>
             </>
           ) : (
             <>
-              <h1 className="text-2xl font-bold text-destructive">Account Rejected</h1>
+              <h1 className="text-2xl font-bold text-destructive">{t('auth.rejected.title')}</h1>
               <p className="mt-3 text-muted-foreground">
-                Unfortunately, your account registration has been rejected. Please contact support for more information.
+                {t('auth.rejected.message')}
               </p>
             </>
           )}
@@ -150,7 +163,7 @@ function PendingApproval({ status, onLogout }: { status: string; onLogout: () =>
             onClick={() => onLogout()}
             className="mt-6 w-full rounded-lg bg-brand-brown px-4 py-2.5 text-sm font-medium text-brand-cream transition-colors hover:bg-brand-brown/90"
           >
-            Sign Out
+            {t('common.signOut')}
           </button>
         </div>
       </div>

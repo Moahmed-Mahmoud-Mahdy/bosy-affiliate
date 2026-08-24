@@ -36,6 +36,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { toast } from 'sonner'
+import { useT } from '@/hooks/use-t'
 import { formatEGP, formatNumber, formatDate, formatDateTime } from '@/lib/status-config'
 import {
   FileText,
@@ -94,18 +95,19 @@ interface Order {
   marketer: MarketerRef | null
 }
 
-const STATUS_OPTIONS = [
-  { value: 'all', label: 'All statuses' },
-  { value: 'PENDING', label: 'Pending' },
-  { value: 'APPROVED', label: 'Approved' },
-  { value: 'REJECTED', label: 'Rejected' },
-  { value: 'PREPARING', label: 'Preparing' },
-  { value: 'SHIPPED', label: 'Shipped' },
-  { value: 'DELIVERED', label: 'Delivered' },
-  { value: 'CANCELLED', label: 'Cancelled' },
+const STATUS_VALUES = [
+  'all',
+  'PENDING',
+  'APPROVED',
+  'REJECTED',
+  'PREPARING',
+  'SHIPPED',
+  'DELIVERED',
+  'CANCELLED',
 ]
 
 export function AdminCommissionOrders() {
+  const { t, locale } = useT()
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState('all')
@@ -128,15 +130,15 @@ export function AdminCommissionOrders() {
       if (statusFilter !== 'all') params.set('status', statusFilter)
       if (search.trim()) params.set('search', search.trim())
       const res = await fetch(`/api/orders?${params.toString()}`)
-      if (!res.ok) throw new Error('Failed to load orders')
+      if (!res.ok) throw new Error(t('admin.commissionOrders.loadFailed'))
       const data = await res.json()
       setOrders(data.orders || [])
     } catch (e: any) {
-      toast.error(e.message || 'Failed to load commission orders')
+      toast.error(e.message || t('admin.commissionOrders.loadFailed'))
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, search])
+  }, [statusFilter, search, t])
 
   useEffect(() => {
     loadOrders()
@@ -195,11 +197,11 @@ export function AdminCommissionOrders() {
   const handleApprove = async () => {
     if (!detailsOrder) return
     if (costNum <= 0) {
-      toast.error('Please enter an actual cost greater than zero')
+      toast.error(t('admin.commissionOrders.actualCostZero'))
       return
     }
     if (spNum <= 0) {
-      toast.error('Selling price must be greater than zero')
+      toast.error(t('admin.commissionOrders.sellingPriceZero'))
       return
     }
     setUpdating(true)
@@ -215,13 +217,13 @@ export function AdminCommissionOrders() {
         body: JSON.stringify(body),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Failed to approve order')
-      toast.success(`Commission order approved. Marketer profit: ${formatEGP(data.order.marketerProfit)}`)
+      if (!res.ok) throw new Error(data.error || t('admin.commissionOrders.approveFailed'))
+      toast.success(t('admin.commissionOrders.approvedToast', { profit: formatEGP(data.order.marketerProfit, locale) }))
       setDetailsOrder(data.order)
       setApproveMode(null)
       loadOrders()
     } catch (e: any) {
-      toast.error(e.message || 'Failed to approve order')
+      toast.error(e.message || t('admin.commissionOrders.approveFailed'))
     } finally {
       setUpdating(false)
     }
@@ -230,7 +232,7 @@ export function AdminCommissionOrders() {
   const handleReject = async () => {
     if (!detailsOrder) return
     if (!rejectionReason.trim()) {
-      toast.error('Please provide a rejection reason')
+      toast.error(t('admin.orders.rejectReasonRequired'))
       return
     }
     setUpdating(true)
@@ -241,14 +243,14 @@ export function AdminCommissionOrders() {
         body: JSON.stringify({ action: 'reject', rejectionReason: rejectionReason.trim() }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Failed to reject order')
-      toast.success('Commission order rejected')
+      if (!res.ok) throw new Error(data.error || t('admin.commissionOrders.rejectFailed'))
+      toast.success(t('admin.commissionOrders.rejectedToast'))
       setDetailsOrder(data.order)
       setApproveMode(null)
       setRejectionReason('')
       loadOrders()
     } catch (e: any) {
-      toast.error(e.message || 'Failed to reject order')
+      toast.error(e.message || t('admin.commissionOrders.rejectFailed'))
     } finally {
       setUpdating(false)
     }
@@ -257,30 +259,30 @@ export function AdminCommissionOrders() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Commission Orders"
-        description="Review custom order requests, set actual costs and approve marketer earnings"
+        title={t('admin.commissionOrders.title')}
+        description={t('admin.commissionOrders.subtitle')}
         icon={FileText}
       />
 
       {/* KPIs */}
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-        <KpiCard title="Total Commission" value={formatNumber(orders.length)} icon={FileText} />
+        <KpiCard title={t('admin.kpi.totalCommissionOrders')} value={formatNumber(orders.length, locale)} icon={FileText} />
         <KpiCard
-          title="Pending Review"
-          value={formatNumber(pendingCount)}
-          subtitle="Awaiting actual cost"
+          title={t('admin.kpi.pendingReview')}
+          value={formatNumber(pendingCount, locale)}
+          subtitle={t('admin.commissionOrders.awaitingCost')}
           icon={Clock}
           variant="gold"
         />
         <KpiCard
-          title="Approved"
-          value={formatNumber(approvedCount)}
+          title={t('admin.kpi.approved')}
+          value={formatNumber(approvedCount, locale)}
           icon={CheckCircle2}
           variant="dark"
         />
         <KpiCard
-          title="Rejected"
-          value={formatNumber(rejectedCount)}
+          title={t('admin.kpi.rejected')}
+          value={formatNumber(rejectedCount, locale)}
           icon={XCircle}
           variant="red"
         />
@@ -293,12 +295,9 @@ export function AdminCommissionOrders() {
             <Wallet className="h-4 w-4" />
           </div>
           <div className="space-y-1">
-            <p className="text-sm font-semibold text-brand-brown">How commission orders work</p>
+            <p className="text-sm font-semibold text-brand-brown">{t('admin.commissionOrders.howItWorks')}</p>
             <p className="text-sm text-muted-foreground">
-              Marketers submit custom requests without an upfront cost. To approve, you must set the{' '}
-              <span className="font-medium text-brand-brown">actual cost</span>. The marketer&apos;s
-              profit will be calculated as <span className="font-medium text-brand-brown">Selling Price − Actual Cost</span>{' '}
-              and added to their wallet as a pending earning.
+              {t('admin.commissionOrders.howItWorksDesc')}
             </p>
           </div>
         </div>
@@ -310,7 +309,7 @@ export function AdminCommissionOrders() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative flex-1">
               <Input
-                placeholder="Search by order #, customer name or phone..."
+                placeholder={t('admin.orders.searchPlaceholder')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -320,12 +319,12 @@ export function AdminCommissionOrders() {
               onValueChange={setStatusFilter}
             >
               <SelectTrigger className="w-full sm:w-[200px]">
-                <SelectValue placeholder="All statuses" />
+                <SelectValue placeholder={t('admin.orders.filter.allStatuses')} />
               </SelectTrigger>
               <SelectContent>
-                {STATUS_OPTIONS.map((s) => (
-                  <SelectItem key={s.value} value={s.value}>
-                    {s.label}
+                {STATUS_VALUES.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {s === 'all' ? t('admin.orders.filter.allStatuses') : t('status.order.' + s)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -346,24 +345,24 @@ export function AdminCommissionOrders() {
           ) : orders.length === 0 ? (
             <EmptyState
               icon={FileText}
-              title="No commission orders"
-              description="No commission order requests match your filters."
+              title={t('admin.commissionOrders.noOrders')}
+              description={t('admin.commissionOrders.noOrdersDesc')}
             />
           ) : (
             <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
               <Table>
                 <TableHeader className="sticky top-0 bg-card z-10">
                   <TableRow>
-                    <TableHead className="min-w-[140px]">Order #</TableHead>
-                    <TableHead className="min-w-[160px]">Customer</TableHead>
-                    <TableHead className="min-w-[200px]">Requested</TableHead>
-                    <TableHead className="min-w-[220px]">Description</TableHead>
-                    <TableHead className="text-right">Selling</TableHead>
-                    <TableHead className="text-right">Actual Cost</TableHead>
-                    <TableHead className="text-right">Profit</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead className="min-w-[140px]">{t('admin.commissionOrders.col.orderNumber')}</TableHead>
+                    <TableHead className="min-w-[160px]">{t('admin.commissionOrders.col.customer')}</TableHead>
+                    <TableHead className="min-w-[200px]">{t('admin.commissionOrders.col.requestedProduct')}</TableHead>
+                    <TableHead className="min-w-[220px]">{t('admin.commissionOrders.col.description')}</TableHead>
+                    <TableHead className="text-end">{t('admin.commissionOrders.col.selling')}</TableHead>
+                    <TableHead className="text-end">{t('admin.commissionOrders.col.actualCost')}</TableHead>
+                    <TableHead className="text-end">{t('admin.commissionOrders.col.profit')}</TableHead>
+                    <TableHead>{t('admin.commissionOrders.col.status')}</TableHead>
+                    <TableHead>{t('admin.commissionOrders.col.date')}</TableHead>
+                    <TableHead className="text-end">{t('admin.commissionOrders.col.actions')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -378,12 +377,12 @@ export function AdminCommissionOrders() {
                         onClick={() => openDetails(o)}
                       >
                         <TableCell>
-                          <span className="font-semibold text-sm">{o.orderNumber}</span>
+                          <span className="font-semibold text-sm" dir="ltr">{o.orderNumber}</span>
                         </TableCell>
                         <TableCell>
                           <div className="flex flex-col">
                             <span className="font-medium truncate max-w-[160px]">{o.customerName}</span>
-                            <span className="text-xs text-muted-foreground">{o.customerPhone}</span>
+                            <span className="text-xs text-muted-foreground" dir="ltr">{o.customerPhone}</span>
                           </div>
                         </TableCell>
                         <TableCell>
@@ -394,19 +393,19 @@ export function AdminCommissionOrders() {
                             {o.description || '—'}
                           </span>
                         </TableCell>
-                        <TableCell className="text-right font-medium">{formatEGP(o.sellingPrice)}</TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-end font-medium" dir="ltr">{formatEGP(o.sellingPrice, locale)}</TableCell>
+                        <TableCell className="text-end">
                           {o.actualCost != null ? (
-                            <span className="font-medium">{formatEGP(o.actualCost)}</span>
+                            <span className="font-medium" dir="ltr">{formatEGP(o.actualCost, locale)}</span>
                           ) : (
                             <Badge variant="outline" className="text-xs border-primary/40 text-primary bg-primary/10">
-                              <Clock className="h-3 w-3 mr-0.5" /> Pending
+                              <Clock className="h-3 w-3 me-0.5" /> {t('admin.commissionOrders.pendingApproval')}
                             </Badge>
                           )}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-end">
                           {o.actualCost != null ? (
-                            <span className="font-semibold text-emerald-700">{formatEGP(o.marketerProfit)}</span>
+                            <span className="font-semibold text-emerald-700" dir="ltr">{formatEGP(o.marketerProfit, locale)}</span>
                           ) : (
                             <span className="text-xs text-muted-foreground">—</span>
                           )}
@@ -415,9 +414,9 @@ export function AdminCommissionOrders() {
                           <OrderStatusBadge status={o.orderStatus} />
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                          {formatDate(o.createdAt)}
+                          {formatDate(o.createdAt, locale)}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-end">
                           <Button
                             variant="ghost"
                             size="sm"
@@ -426,7 +425,7 @@ export function AdminCommissionOrders() {
                               openDetails(o)
                             }}
                           >
-                            <Eye className="h-4 w-4" /> View
+                            <Eye className="h-4 w-4" /> {t('common.view')}
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -446,15 +445,15 @@ export function AdminCommissionOrders() {
             <>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2 flex-wrap">
-                  <span>{detailsOrder.orderNumber}</span>
+                  <span dir="ltr">{detailsOrder.orderNumber}</span>
                   <Badge variant="outline" className="border-primary/40 text-primary bg-primary/10">
-                    <FileText className="h-3 w-3 mr-0.5" /> Commission
+                    <FileText className="h-3 w-3 me-0.5" /> {t('orderType.COMMISSION')}
                   </Badge>
                   <OrderStatusBadge status={detailsOrder.orderStatus} />
                 </DialogTitle>
                 <DialogDescription>
-                  Placed {formatDateTime(detailsOrder.createdAt)}
-                  {detailsOrder.approvedAt && ` · Approved ${formatDate(detailsOrder.approvedAt)}`}
+                  {t('admin.orders.placedOn', { date: formatDateTime(detailsOrder.createdAt, locale) })}
+                  {detailsOrder.approvedAt && ` · ${t('admin.orders.approvedOn', { date: formatDate(detailsOrder.approvedAt, locale) })}`}
                 </DialogDescription>
               </DialogHeader>
 
@@ -462,7 +461,7 @@ export function AdminCommissionOrders() {
                 <div className="rounded-lg border border-red-200 bg-red-50 p-3 flex items-start gap-2">
                   <AlertCircle className="h-4 w-4 text-red-600 mt-0.5 shrink-0" />
                   <div>
-                    <p className="text-sm font-medium text-red-900">Order Rejected</p>
+                    <p className="text-sm font-medium text-red-900">{t('admin.orders.orderRejectedTitle')}</p>
                     <p className="text-sm text-red-700">{detailsOrder.rejectionReason}</p>
                   </div>
                 </div>
@@ -472,9 +471,9 @@ export function AdminCommissionOrders() {
                 <div className="rounded-lg border border-brand-gold/40 bg-brand-gold/10 p-3 flex items-start gap-2">
                   <Clock className="h-4 w-4 text-brand-gold mt-0.5 shrink-0" />
                   <div>
-                    <p className="text-sm font-semibold text-brand-brown">Pending approval</p>
+                    <p className="text-sm font-semibold text-brand-brown">{t('admin.commissionOrders.pendingApprovalTitle')}</p>
                     <p className="text-sm text-brand-brown/80">
-                      Set the actual cost to approve this commission order and calculate the marketer&apos;s profit.
+                      {t('admin.commissionOrders.pendingApprovalDesc')}
                     </p>
                   </div>
                 </div>
@@ -483,12 +482,12 @@ export function AdminCommissionOrders() {
               {/* Marketer */}
               {detailsOrder.marketer && (
                 <div className="rounded-lg border border-brand-gold/30 bg-brand-gold/5 p-3">
-                  <p className="text-xs font-medium text-muted-foreground mb-1">Marketer</p>
+                  <p className="text-xs font-medium text-muted-foreground mb-1">{t('admin.orders.marketer')}</p>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                     <span className="font-medium">{detailsOrder.marketer.name}</span>
-                    <span className="text-muted-foreground">{detailsOrder.marketer.email}</span>
+                    <span className="text-muted-foreground" dir="ltr">{detailsOrder.marketer.email}</span>
                     {detailsOrder.marketer.phone && (
-                      <span className="text-muted-foreground">{detailsOrder.marketer.phone}</span>
+                      <span className="text-muted-foreground" dir="ltr">{detailsOrder.marketer.phone}</span>
                     )}
                   </div>
                 </div>
@@ -499,35 +498,35 @@ export function AdminCommissionOrders() {
                 <Card>
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm flex items-center gap-2">
-                      <User className="h-4 w-4 text-brand-gold" /> Customer
+                      <User className="h-4 w-4 text-brand-gold" /> {t('admin.orders.customerLabel')}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-2 text-sm pt-0">
                     <div className="flex justify-between gap-2">
-                      <span className="text-muted-foreground">Name</span>
-                      <span className="font-medium text-right">{detailsOrder.customerName}</span>
+                      <span className="text-muted-foreground">{t('common.name')}</span>
+                      <span className="font-medium text-end">{detailsOrder.customerName}</span>
                     </div>
                     <div className="flex justify-between gap-2">
                       <span className="text-muted-foreground flex items-center gap-1">
-                        <Phone className="h-3 w-3" /> Phone
+                        <Phone className="h-3 w-3" /> {t('common.phone')}
                       </span>
-                      <span className="font-medium">{detailsOrder.customerPhone}</span>
+                      <span className="font-medium" dir="ltr">{detailsOrder.customerPhone}</span>
                     </div>
                     <div className="flex justify-between gap-2">
                       <span className="text-muted-foreground flex items-center gap-1">
-                        <MapPin className="h-3 w-3" /> Location
+                        <MapPin className="h-3 w-3" /> {t('admin.marketers.col.location')}
                       </span>
-                      <span className="font-medium text-right">
-                        {detailsOrder.customerCity}, {detailsOrder.customerGovernorate}
+                      <span className="font-medium text-end">
+                        {detailsOrder.customerCity}, {t('governorate.' + detailsOrder.customerGovernorate)}
                       </span>
                     </div>
                     <div>
-                      <span className="text-muted-foreground">Address</span>
+                      <span className="text-muted-foreground">{t('admin.orders.fields.address')}</span>
                       <p className="mt-0.5">{detailsOrder.customerAddress}</p>
                     </div>
                     {detailsOrder.customerNotes && (
                       <div>
-                        <span className="text-muted-foreground">Notes</span>
+                        <span className="text-muted-foreground">{t('common.notes')}</span>
                         <p className="mt-0.5">{detailsOrder.customerNotes}</p>
                       </div>
                     )}
@@ -538,24 +537,24 @@ export function AdminCommissionOrders() {
                 <Card>
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm flex items-center gap-2">
-                      <StickyNote className="h-4 w-4 text-brand-gold" /> Request
+                      <StickyNote className="h-4 w-4 text-brand-gold" /> {t('admin.orders.requestLabel')}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-2 text-sm pt-0">
                     <div>
-                      <span className="text-muted-foreground">Requested product/service</span>
+                      <span className="text-muted-foreground">{t('admin.orders.fields.requestedProduct')}</span>
                       <p className="mt-0.5 font-medium">{detailsOrder.requestedProduct || '—'}</p>
                     </div>
                     {detailsOrder.description && (
                       <div>
-                        <span className="text-muted-foreground">Description</span>
+                        <span className="text-muted-foreground">{t('common.description')}</span>
                         <p className="mt-0.5 text-sm whitespace-pre-wrap">{detailsOrder.description}</p>
                       </div>
                     )}
                     {detailsOrder.customerReference && (
                       <div>
-                        <span className="text-muted-foreground">Customer reference</span>
-                        <p className="mt-0.5 font-mono text-xs">{detailsOrder.customerReference}</p>
+                        <span className="text-muted-foreground">{t('admin.commissionOrders.customerReference')}</span>
+                        <p className="mt-0.5 font-mono text-xs" dir="ltr">{detailsOrder.customerReference}</p>
                       </div>
                     )}
                   </CardContent>
@@ -566,53 +565,53 @@ export function AdminCommissionOrders() {
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm flex items-center gap-2">
-                    <Wallet className="h-4 w-4 text-brand-gold" /> Financial Snapshot
+                    <Wallet className="h-4 w-4 text-brand-gold" /> {t('admin.commissionOrders.financialSnapshot')}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="pt-0">
                   <div className="grid grid-cols-2 gap-3 text-sm">
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Selling price</span>
-                      <span className="font-medium">{formatEGP(detailsOrder.sellingPrice)}</span>
+                      <span className="text-muted-foreground">{t('admin.orders.fields.sellingPrice')}</span>
+                      <span className="font-medium" dir="ltr">{formatEGP(detailsOrder.sellingPrice, locale)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Actual cost</span>
-                      <span className="font-medium">
-                        {detailsOrder.actualCost != null ? formatEGP(detailsOrder.actualCost) : 'Not set'}
+                      <span className="text-muted-foreground">{t('admin.orders.fields.actualCost')}</span>
+                      <span className="font-medium" dir="ltr">
+                        {detailsOrder.actualCost != null ? formatEGP(detailsOrder.actualCost, locale) : t('admin.commissionOrders.notSet')}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Shipping fee</span>
-                      <span className="font-medium">{formatEGP(detailsOrder.shippingFee)}</span>
+                      <span className="text-muted-foreground">{t('admin.orders.fields.shippingFee')}</span>
+                      <span className="font-medium" dir="ltr">{formatEGP(detailsOrder.shippingFee, locale)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Customer total</span>
-                      <span className="font-medium">{formatEGP(detailsOrder.customerTotal)}</span>
+                      <span className="text-muted-foreground">{t('admin.orders.fields.customerTotal')}</span>
+                      <span className="font-medium" dir="ltr">{formatEGP(detailsOrder.customerTotal, locale)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Deposit</span>
-                      <span className="font-medium">{formatEGP(detailsOrder.depositAmount)}</span>
+                      <span className="text-muted-foreground">{t('admin.payments.col.deposit')}</span>
+                      <span className="font-medium" dir="ltr">{formatEGP(detailsOrder.depositAmount, locale)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Remaining</span>
-                      <span className="font-medium">{formatEGP(detailsOrder.remainingAmount)}</span>
+                      <span className="text-muted-foreground">{t('admin.payments.col.remaining')}</span>
+                      <span className="font-medium" dir="ltr">{formatEGP(detailsOrder.remainingAmount, locale)}</span>
                     </div>
                     <div className="flex justify-between border-t pt-2 mt-1 col-span-2">
                       <span className="text-muted-foreground flex items-center gap-1">
-                        <TrendingUp className="h-3.5 w-3.5 text-emerald-600" /> Marketer profit
+                        <TrendingUp className="h-3.5 w-3.5 text-emerald-600" /> {t('admin.orders.fields.marketerProfit')}
                       </span>
-                      <span className="font-bold text-emerald-700">
+                      <span className="font-bold text-emerald-700" dir="ltr">
                         {detailsOrder.actualCost != null
-                          ? formatEGP(detailsOrder.marketerProfit)
-                          : 'Pending approval'}
+                          ? formatEGP(detailsOrder.marketerProfit, locale)
+                          : t('admin.commissionOrders.pendingApproval')}
                       </span>
                     </div>
                   </div>
                   <div className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
-                    Payment method:
-                    <Badge variant="outline">{detailsOrder.paymentMethod}</Badge>
+                    {t('admin.orders.paymentMethodLabel')}
+                    <Badge variant="outline">{t('paymentMethod.' + detailsOrder.paymentMethod)}</Badge>
                     <span className="mx-1">·</span>
-                    Status:
+                    {t('admin.orders.statusLabel')}
                     <PaymentStatusBadge status={detailsOrder.paymentStatus} />
                   </div>
                 </CardContent>
@@ -628,14 +627,14 @@ export function AdminCommissionOrders() {
                         onClick={() => setApproveMode(approveMode === 'approve' ? null : 'approve')}
                         className="bg-emerald-600 text-white hover:bg-emerald-700"
                       >
-                        <Check className="h-4 w-4" /> Approve (Set Cost)
+                        <Check className="h-4 w-4" /> {t('admin.commissionOrders.approveSetCost')}
                       </Button>
                       <Button
                         onClick={() => setApproveMode(approveMode === 'reject' ? null : 'reject')}
                         variant="outline"
                         className="border-brand-red/40 text-brand-red hover:bg-brand-red/5"
                       >
-                        <X className="h-4 w-4" /> Reject
+                        <X className="h-4 w-4" /> {t('admin.orders.actions.reject')}
                       </Button>
                     </div>
 
@@ -643,7 +642,7 @@ export function AdminCommissionOrders() {
                       <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-4 space-y-3">
                         <div className="grid sm:grid-cols-2 gap-3">
                           <div className="space-y-1.5">
-                            <Label htmlFor="cost">Actual cost (EGP) *</Label>
+                            <Label htmlFor="cost">{t('admin.commissionOrders.costLabel')}</Label>
                             <Input
                               id="cost"
                               type="number"
@@ -655,7 +654,7 @@ export function AdminCommissionOrders() {
                             />
                           </div>
                           <div className="space-y-1.5">
-                            <Label htmlFor="sp">Selling price (EGP)</Label>
+                            <Label htmlFor="sp">{t('admin.commissionOrders.sellingLabel')}</Label>
                             <Input
                               id="sp"
                               type="number"
@@ -668,19 +667,19 @@ export function AdminCommissionOrders() {
                         </div>
                         <div className="rounded-md border border-emerald-300 bg-white p-3 flex items-center justify-between">
                           <div>
-                            <p className="text-xs text-muted-foreground">Calculated marketer profit</p>
+                            <p className="text-xs text-muted-foreground">{t('admin.commissionOrders.profitPreview')}</p>
                             <p className="text-xs text-muted-foreground">
-                              Selling − Actual Cost
+                              {t('admin.commissionOrders.formula')}
                             </p>
                           </div>
-                          <p className={`text-lg font-bold ${calculatedProfit >= 0 ? 'text-emerald-700' : 'text-brand-red'}`}>
-                            {formatEGP(calculatedProfit)}
+                          <p className={`text-lg font-bold ${calculatedProfit >= 0 ? 'text-emerald-700' : 'text-brand-red'}`} dir="ltr">
+                            {formatEGP(calculatedProfit, locale)}
                           </p>
                         </div>
                         {calculatedProfit < 0 && costNum > 0 && (
                           <p className="text-xs text-brand-red flex items-center gap-1">
                             <AlertCircle className="h-3 w-3" />
-                            Actual cost exceeds selling price — marketer profit will be negative.
+                            {t('admin.commissionOrders.negativeProfit')}
                           </p>
                         )}
                         <div className="flex gap-2">
@@ -690,10 +689,10 @@ export function AdminCommissionOrders() {
                             className="bg-emerald-600 text-white hover:bg-emerald-700"
                           >
                             {updating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                            Confirm Approval
+                            {t('admin.commissionOrders.confirmApproval')}
                           </Button>
                           <Button variant="outline" onClick={() => setApproveMode(null)} disabled={updating}>
-                            Cancel
+                            {t('common.cancel')}
                           </Button>
                         </div>
                       </div>
@@ -701,13 +700,13 @@ export function AdminCommissionOrders() {
 
                     {approveMode === 'reject' && (
                       <div className="rounded-lg border border-red-200 bg-red-50/50 p-4 space-y-2">
-                        <Label htmlFor="reject" className="text-red-900">Rejection reason *</Label>
+                        <Label htmlFor="reject" className="text-red-900">{t('admin.orders.fields.rejectionReason')} *</Label>
                         <Textarea
                           id="reject"
                           rows={3}
                           value={rejectionReason}
                           onChange={(e) => setRejectionReason(e.target.value)}
-                          placeholder="Explain why this commission request is being rejected..."
+                          placeholder={t('admin.commissionOrders.rejectPlaceholder')}
                         />
                         <div className="flex gap-2">
                           <Button
@@ -716,10 +715,10 @@ export function AdminCommissionOrders() {
                             className="bg-brand-red text-white hover:bg-brand-red/90"
                           >
                             {updating ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
-                            Confirm Rejection
+                            {t('admin.commissionOrders.confirmRejection')}
                           </Button>
                           <Button variant="outline" onClick={() => setApproveMode(null)} disabled={updating}>
-                            Cancel
+                            {t('common.cancel')}
                           </Button>
                         </div>
                       </div>
@@ -730,9 +729,7 @@ export function AdminCommissionOrders() {
 
               {detailsOrder.orderStatus !== 'PENDING' && (
                 <div className="text-xs text-muted-foreground rounded-md bg-muted/40 p-3">
-                  This commission order has been{' '}
-                  <span className="font-medium">{detailsOrder.orderStatus}</span>. Use the main Orders
-                  screen to manage fulfilment.
+                  {t('admin.commissionOrders.processedStatus', { status: t('status.order.' + detailsOrder.orderStatus) })}
                 </div>
               )}
             </>

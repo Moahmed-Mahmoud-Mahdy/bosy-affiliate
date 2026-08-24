@@ -23,6 +23,7 @@ import {
   ResponsiveContainer, Legend,
 } from 'recharts'
 import { toast } from 'sonner'
+import { useT } from '@/hooks/use-t'
 import { formatEGP, formatNumber } from '@/lib/status-config'
 import {
   BarChart3, TrendingUp, CheckCircle2, XCircle, Percent,
@@ -96,20 +97,8 @@ const STATUS_COLORS: Record<string, string> = {
   FAILED_DELIVERY: '#ef4444',
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  PENDING: 'Pending',
-  APPROVED: 'Approved',
-  PREPARING: 'Preparing',
-  SHIPPED: 'Shipped',
-  OUT_FOR_DELIVERY: 'Out for Delivery',
-  DELIVERED: 'Delivered',
-  CANCELLED: 'Cancelled',
-  REJECTED: 'Rejected',
-  RETURNED: 'Returned',
-  FAILED_DELIVERY: 'Failed',
-}
-
 export function MarketerAnalytics() {
+  const { t, locale } = useT()
   const [data, setData] = useState<MarketerAnalyticsData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -121,17 +110,17 @@ export function MarketerAnalytics() {
       const res = await fetch('/api/analytics/marketer')
       if (!res.ok) {
         const j = await res.json().catch(() => null)
-        throw new Error(j?.error || 'Failed to load analytics')
+        throw new Error(j?.error || t('marketerAnalytics.unableToLoad'))
       }
       const json = await res.json()
       setData(json)
     } catch (e: any) {
-      setError(e.message || 'Failed to load analytics')
-      toast.error(e.message || 'Failed to load analytics')
+      setError(e.message || t('marketerAnalytics.unableToLoad'))
+      toast.error(e.message || t('marketerAnalytics.unableToLoad'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     load()
@@ -140,7 +129,7 @@ export function MarketerAnalytics() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Analytics" description="Track your marketing performance" icon={BarChart3} />
+        <PageHeader title={t('marketerAnalytics.title')} description={t('marketerAnalytics.trackMarketingPerformance')} icon={BarChart3} />
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-[120px] rounded-xl" />
@@ -158,11 +147,11 @@ export function MarketerAnalytics() {
   if (error || !data) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Analytics" description="Track your marketing performance" icon={BarChart3} />
+        <PageHeader title={t('marketerAnalytics.title')} description={t('marketerAnalytics.trackMarketingPerformance')} icon={BarChart3} />
         <EmptyState
           icon={Activity}
-          title="Unable to load analytics"
-          description={error || 'Please try again later.'}
+          title={t('marketerAnalytics.unableToLoad')}
+          description={error || t('common.tryAgainLater')}
         />
       </div>
     )
@@ -179,7 +168,7 @@ export function MarketerAnalytics() {
 
   // Pie data
   const pieData = statusDistribution.map((s) => ({
-    name: STATUS_LABEL[s.orderStatus] || s.orderStatus,
+    name: t(`status.order.${s.orderStatus}`),
     value: s._count,
     color: STATUS_COLORS[s.orderStatus] || CHART_COLORS.bronze,
   }))
@@ -188,12 +177,12 @@ export function MarketerAnalytics() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Analytics"
-        description="Track your marketing performance"
+        title={t('marketerAnalytics.title')}
+        description={t('marketerAnalytics.trackMarketingPerformance')}
         icon={BarChart3}
         action={
           <Badge variant="outline" className="border-primary/30 text-primary bg-primary/10">
-            Last 7 days
+            {t('marketerAnalytics.last7Days')}
           </Badge>
         }
       />
@@ -201,32 +190,32 @@ export function MarketerAnalytics() {
       {/* KPI cards */}
       <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
-          title="Total Orders"
-          value={formatNumber(kpis.totalOrders)}
+          title={t('marketerAnalytics.totalOrders')}
+          value={formatNumber(kpis.totalOrders, locale)}
           icon={ShoppingCart}
           variant="default"
-          subtitle={`${totalOrders7d} in last 7d`}
+          subtitle={t('marketerAnalytics.inLast7d', { count: totalOrders7d })}
         />
         <KpiCard
-          title="Completed"
-          value={formatNumber(kpis.completedOrders)}
+          title={t('marketerAnalytics.completed')}
+          value={formatNumber(kpis.completedOrders, locale)}
           icon={CheckCircle2}
           variant="gold"
-          subtitle="Delivered orders"
+          subtitle={t('marketerAnalytics.deliveredOrders')}
         />
         <KpiCard
-          title="Cancelled"
-          value={formatNumber(kpis.cancelledOrders)}
+          title={t('marketerAnalytics.cancelled')}
+          value={formatNumber(kpis.cancelledOrders, locale)}
           icon={XCircle}
           variant="red"
-          subtitle="Cancelled / rejected"
+          subtitle={t('marketerAnalytics.cancelledRejected')}
         />
         <KpiCard
-          title="Conversion Rate"
+          title={t('marketerAnalytics.conversionRate')}
           value={`${conversionRate.toFixed(1)}%`}
           icon={Percent}
           variant="default"
-          subtitle="Completed / total"
+          subtitle={t('marketerAnalytics.completedTotal')}
         />
       </div>
 
@@ -235,18 +224,18 @@ export function MarketerAnalytics() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <TrendingUp className="h-4 w-4 text-primary" />
-            Orders & Earnings Over Time
+            {t('marketerAnalytics.ordersAndEarningsOverTime')}
           </CardTitle>
           <CardDescription>
-            Daily orders (left axis) and earnings in EGP (right axis) — last 7 days
+            {t('marketerAnalytics.combinedChartDesc')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {ordersByDay.every((d) => d.count === 0 && d.earnings === 0) ? (
             <EmptyState
               icon={Activity}
-              title="No activity yet"
-              description="Your order and earnings trend will appear here."
+              title={t('marketerAnalytics.noActivityYet')}
+              description={t('marketerAnalytics.noActivityDesc')}
               className="py-8"
             />
           ) : (
@@ -274,8 +263,8 @@ export function MarketerAnalytics() {
                     fontSize: 12,
                   }}
                   formatter={(value: number, name: string) => {
-                    if (name === 'Earnings') return [formatEGP(value), name]
-                    return [formatNumber(value), name]
+                    if (name === t('marketer.dashboard.chartEarningsLabel')) return [formatEGP(value, locale), name]
+                    return [formatNumber(value, locale), name]
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -283,7 +272,7 @@ export function MarketerAnalytics() {
                   yAxisId="left"
                   type="monotone"
                   dataKey="count"
-                  name="Orders"
+                  name={t('marketerAnalytics.chartOrdersLabel')}
                   stroke={CHART_COLORS.primary}
                   fill="url(#colorOrders)"
                   strokeWidth={2}
@@ -292,7 +281,7 @@ export function MarketerAnalytics() {
                   yAxisId="right"
                   type="monotone"
                   dataKey="earnings"
-                  name="Earnings"
+                  name={t('marketer.dashboard.chartEarningsLabel')}
                   stroke={CHART_COLORS.secondary}
                   fill="url(#colorEarn)"
                   strokeWidth={2}
@@ -308,16 +297,16 @@ export function MarketerAnalytics() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Activity className="h-4 w-4 text-primary" />
-            Order Status Distribution
+            {t('marketerAnalytics.statusDistribution')}
           </CardTitle>
-          <CardDescription>Breakdown of all your orders by status</CardDescription>
+          <CardDescription>{t('marketerAnalytics.statusDistDesc')}</CardDescription>
         </CardHeader>
         <CardContent>
           {pieData.length === 0 ? (
             <EmptyState
               icon={Activity}
-              title="No orders yet"
-              description="Your status distribution will appear here."
+              title={t('marketer.dashboard.noOrdersMini')}
+              description={t('marketerAnalytics.noOrdersStatusDesc')}
               className="py-8"
             />
           ) : (
@@ -357,7 +346,7 @@ export function MarketerAnalytics() {
                       <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
                       <span className="text-sm text-muted-foreground">{s.name}</span>
                     </div>
-                    <div className="text-right">
+                    <div className="text-end">
                       <p className="text-sm font-semibold tabular-nums">{s.value}</p>
                       <p className="text-[10px] text-muted-foreground">
                         {((s.value / totalForDist) * 100).toFixed(1)}%
@@ -376,16 +365,16 @@ export function MarketerAnalytics() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Trophy className="h-4 w-4 text-primary" />
-            Top Performing Products
+            {t('marketerAnalytics.topProducts')}
           </CardTitle>
-          <CardDescription>Your best sellers by delivered order count</CardDescription>
+          <CardDescription>{t('marketerAnalytics.topProductsDesc')}</CardDescription>
         </CardHeader>
         <CardContent>
           {topProducts.length === 0 ? (
             <EmptyState
               icon={Trophy}
-              title="No sales yet"
-              description="Your top performing products will appear here once orders are delivered."
+              title={t('marketerAnalytics.noSalesYet')}
+              description={t('marketerAnalytics.noSalesDesc')}
               className="py-8"
             />
           ) : (
@@ -393,10 +382,10 @@ export function MarketerAnalytics() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/40">
-                    <TableHead className="w-12">#</TableHead>
-                    <TableHead>Product</TableHead>
-                    <TableHead className="text-right">Orders</TableHead>
-                    <TableHead className="text-right">Total Earnings</TableHead>
+                    <TableHead className="w-12">{t('marketerAnalytics.col.num')}</TableHead>
+                    <TableHead>{t('marketerAnalytics.col.product')}</TableHead>
+                    <TableHead className="text-end">{t('marketerAnalytics.col.orders')}</TableHead>
+                    <TableHead className="text-end">{t('marketerAnalytics.col.earnings')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -410,8 +399,7 @@ export function MarketerAnalytics() {
                           <div className="flex items-center gap-2.5">
                             <div className="h-10 w-10 shrink-0 overflow-hidden rounded-md bg-muted">
                               {imgs[0] ? (
-                                 
-                                <img src={imgs[0]} alt={p.product?.name || 'Product'} className="h-full w-full object-cover" />
+                                <img src={imgs[0]} alt={p.product?.name || ''} className="h-full w-full object-cover" />
                               ) : (
                                 <div className="flex h-full w-full items-center justify-center text-muted-foreground">
                                   <ImageIcon className="h-4 w-4" />
@@ -419,14 +407,14 @@ export function MarketerAnalytics() {
                               )}
                             </div>
                             <span className="truncate text-sm font-medium max-w-[260px]">
-                              {p.product?.name || 'Unknown product'}
+                              {p.product?.name || t('marketerAnalytics.unknownProduct')}
                             </span>
                           </div>
                         </TableCell>
-                        <TableCell className="text-right font-semibold tabular-nums">{p._count}</TableCell>
-                        <TableCell className="text-right">
-                          <span className="text-sm font-semibold text-emerald-600 tabular-nums">
-                            {formatEGP(earnings)}
+                        <TableCell className="text-end font-semibold tabular-nums">{p._count}</TableCell>
+                        <TableCell className="text-end">
+                          <span className="text-sm font-semibold text-emerald-600 tabular-nums" dir="ltr">
+                            {formatEGP(earnings, locale)}
                           </span>
                         </TableCell>
                       </TableRow>
@@ -444,27 +432,27 @@ export function MarketerAnalytics() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <TrendingUp className="h-4 w-4 text-primary" />
-            Performance Summary
+            {t('marketerAnalytics.performanceSummary')}
           </CardTitle>
-          <CardDescription>Your last 7 days at a glance</CardDescription>
+          <CardDescription>{t('marketerAnalytics.last7dGlance')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
             <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
-              <p className="text-xs font-medium text-muted-foreground">Orders (7d)</p>
-              <p className="mt-2 text-2xl font-bold text-foreground">{formatNumber(totalOrders7d)}</p>
+              <p className="text-xs font-medium text-muted-foreground">{t('marketerAnalytics.orders7d')}</p>
+              <p className="mt-2 text-2xl font-bold text-foreground">{formatNumber(totalOrders7d, locale)}</p>
             </div>
             <div className="rounded-xl border border-emerald-300/40 bg-emerald-50 p-4">
-              <p className="text-xs font-medium text-muted-foreground">Earnings (7d)</p>
-              <p className="mt-2 text-2xl font-bold text-emerald-900">{formatEGP(totalEarnings7d)}</p>
+              <p className="text-xs font-medium text-muted-foreground">{t('marketerAnalytics.earnings7d')}</p>
+              <p className="mt-2 text-2xl font-bold text-emerald-900" dir="ltr">{formatEGP(totalEarnings7d, locale)}</p>
             </div>
             <div className="rounded-xl border border-amber-300/40 bg-amber-50 p-4">
-              <p className="text-xs font-medium text-muted-foreground">Pending Earnings</p>
-              <p className="mt-2 text-2xl font-bold text-amber-900">{formatEGP(kpis.pendingEarnings)}</p>
+              <p className="text-xs font-medium text-muted-foreground">{t('marketer.dashboard.pendingEarnings')}</p>
+              <p className="mt-2 text-2xl font-bold text-amber-900" dir="ltr">{formatEGP(kpis.pendingEarnings, locale)}</p>
             </div>
             <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
-              <p className="text-xs font-medium text-muted-foreground">Available Balance</p>
-              <p className="mt-2 text-2xl font-bold text-foreground">{formatEGP(kpis.availableBalance)}</p>
+              <p className="text-xs font-medium text-muted-foreground">{t('marketer.dashboard.availableBalance')}</p>
+              <p className="mt-2 text-2xl font-bold text-foreground" dir="ltr">{formatEGP(kpis.availableBalance, locale)}</p>
             </div>
           </div>
         </CardContent>

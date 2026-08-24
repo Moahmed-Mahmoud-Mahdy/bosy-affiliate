@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/select'
 import { toast } from 'sonner'
 import { useUIStore } from '@/stores/ui-store'
+import { useT } from '@/hooks/use-t'
 import { formatEGP } from '@/lib/status-config'
 import {
   Store,
@@ -96,6 +97,7 @@ function ProductImage({
 }
 
 function ProductCard({ product }: { product: Product }) {
+  const { t, locale } = useT()
   const { setView } = useUIStore()
   const images = parseImages(product.images)
 
@@ -103,8 +105,8 @@ function ProductCard({ product }: { product: Product }) {
     <Card className="overflow-hidden p-0 gap-0 hover:shadow-md transition-shadow">
       <button
         onClick={() => setView('product-details', { productId: product.id })}
-        className="block w-full text-left"
-        aria-label={`View ${product.name} details`}
+        className="block w-full text-start"
+        aria-label={t('marketplace.viewDetails')}
       >
         <div className="aspect-square w-full overflow-hidden bg-muted relative">
           <ProductImage
@@ -113,16 +115,16 @@ function ProductCard({ product }: { product: Product }) {
             className="h-full w-full object-cover"
           />
           {product.featured && (
-            <div className="absolute top-2 left-2">
+            <div className="absolute top-2 start-2">
               <Badge className="bg-brand-gold/95 text-brand-brown shadow-sm">
-                <Star className="h-3 w-3 fill-current" /> Featured
+                <Star className="h-3 w-3 fill-current" /> {t('common.featured')}
               </Badge>
             </div>
           )}
           {product.discount > 0 && (
-            <div className="absolute top-2 right-2">
-              <Badge className="bg-brand-red text-white shadow-sm">
-                -{formatEGP(product.discount)}
+            <div className="absolute top-2 end-2">
+              <Badge className="bg-brand-red text-white shadow-sm" dir="ltr">
+                -{formatEGP(product.discount, locale)}
               </Badge>
             </div>
           )}
@@ -138,7 +140,7 @@ function ProductCard({ product }: { product: Product }) {
               {product.category.name}
             </Badge>
           ) : (
-            <span className="text-xs text-muted-foreground">Uncategorized</span>
+            <span className="text-xs text-muted-foreground">{t('marketplace.uncategorized')}</span>
           )}
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
             <Eye className="h-3 w-3" />
@@ -149,18 +151,18 @@ function ProductCard({ product }: { product: Product }) {
           {product.name}
         </h3>
         <p className="text-xs text-muted-foreground line-clamp-2 min-h-[2rem]">
-          {product.description || 'No description available.'}
+          {product.description || t('marketplace.noDescription')}
         </p>
         <div className="flex items-end justify-between pt-1">
           <div>
-            <p className="text-[11px] text-muted-foreground">Base price</p>
-            <p className="font-bold text-brand-gold text-base sm:text-lg leading-none">
-              {formatEGP(product.finalPrice)}
+            <p className="text-[11px] text-muted-foreground">{t('marketplace.basePriceLabel')}</p>
+            <p className="font-bold text-brand-gold text-base sm:text-lg leading-none" dir="ltr">
+              {formatEGP(product.finalPrice, locale)}
             </p>
           </div>
           {product.discount > 0 && (
-            <span className="text-xs text-muted-foreground line-through">
-              {formatEGP(product.basePrice)}
+            <span className="text-xs text-muted-foreground line-through" dir="ltr">
+              {formatEGP(product.basePrice, locale)}
             </span>
           )}
         </div>
@@ -173,7 +175,7 @@ function ProductCard({ product }: { product: Product }) {
               setView('product-details', { productId: product.id })
             }
           >
-            <Eye className="h-3.5 w-3.5" /> Details
+            <Eye className="h-3.5 w-3.5" /> {t('marketplace.detailsBtn')}
           </Button>
           <Button
             size="sm"
@@ -182,7 +184,7 @@ function ProductCard({ product }: { product: Product }) {
               setView('create-product-order', { productId: product.id })
             }
           >
-            سوّق <ChevronRight className="h-3.5 w-3.5" />
+            {t('marketplace.marketBtn')} <ChevronRight className="h-3.5 w-3.5" />
           </Button>
         </div>
       </CardContent>
@@ -210,6 +212,7 @@ function ProductCardSkeleton() {
 }
 
 export function Marketplace() {
+  const { t, locale } = useT()
   const { setView } = useUIStore()
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<CategoryRef[]>([])
@@ -232,11 +235,11 @@ export function Marketplace() {
         (categoriesData.categories || []).filter((c: any) => c.active !== false)
       )
     } catch {
-      toast.error('Failed to load marketplace')
+      toast.error(t('marketplace.failedToLoad'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     loadData()
@@ -267,15 +270,15 @@ export function Marketplace() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Marketplace"
-        description="Browse products to market and earn"
+        title={t('marketplace.title')}
+        description={t('marketplace.subtitle')}
         icon={Store}
         action={
           <Button
             variant="outline"
             onClick={() => setView('create-commission-order')}
           >
-            <Sparkles className="h-4 w-4" /> Commission Order
+            <Sparkles className="h-4 w-4" /> {t('nav.commissionOrder')}
           </Button>
         }
       />
@@ -291,10 +294,10 @@ export function Marketplace() {
                 </div>
                 <div>
                   <h2 className="font-semibold text-base sm:text-lg">
-                    Featured Products
+                    {t('marketplace.featuredProducts')}
                   </h2>
                   <p className="text-xs text-muted-foreground">
-                    Top picks to market right now
+                    {t('marketplace.featuredDesc')}
                   </p>
                 </div>
               </div>
@@ -304,7 +307,7 @@ export function Marketplace() {
                 className="text-brand-gold"
                 onClick={() => setFeaturedOnly(true)}
               >
-                View all <ChevronRight className="h-3.5 w-3.5" />
+                {t('common.viewAll')} <ChevronRight className="h-3.5 w-3.5" />
               </Button>
             </div>
             <div className="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
@@ -321,21 +324,21 @@ export function Marketplace() {
         <CardContent className="p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search products..."
+                placeholder={t('marketplace.searchPlaceholder')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
-                aria-label="Search products"
+                className="ps-9"
+                aria-label={t('common.search')}
               />
             </div>
             <Select value={categoryFilter} onValueChange={setCategoryFilter}>
               <SelectTrigger className="w-full sm:w-[220px]">
-                <SelectValue placeholder="All categories" />
+                <SelectValue placeholder={t('marketplace.allCategories')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All categories</SelectItem>
+                <SelectItem value="all">{t('marketplace.allCategories')}</SelectItem>
                 {categories.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     {c.name}
@@ -353,7 +356,7 @@ export function Marketplace() {
                 htmlFor="featured-only"
                 className="text-sm cursor-pointer whitespace-nowrap"
               >
-                Featured only
+                {t('marketplace.featuredOnly')}
               </Label>
             </div>
           </div>
@@ -374,13 +377,13 @@ export function Marketplace() {
               icon={Store}
               title={
                 products.length === 0
-                  ? 'No products available'
-                  : 'No products match your filters'
+                  ? t('marketplace.noProducts')
+                  : t('marketplace.noProductsMatch')
               }
               description={
                 products.length === 0
-                  ? 'There are no active products in the marketplace yet. Please check back later.'
-                  : 'Try adjusting your search or filters to find what you are looking for.'
+                  ? t('marketplace.noActiveProductsDesc')
+                  : t('marketplace.noProductsMatchDesc')
               }
               action={
                 (search ||
@@ -394,7 +397,7 @@ export function Marketplace() {
                       setFeaturedOnly(false)
                     }}
                   >
-                    <ArrowLeft className="h-4 w-4" /> Clear filters
+                    <ArrowLeft className="h-4 w-4" /> {t('common.clearFilters')}
                   </Button>
                 )
               }
@@ -405,11 +408,10 @@ export function Marketplace() {
         <>
           <div className="flex items-center justify-between">
             <p className="text-sm text-muted-foreground">
-              Showing{' '}
-              <span className="font-medium text-foreground">
-                {filtered.length}
-              </span>{' '}
-              {filtered.length === 1 ? 'product' : 'products'}
+              {t('marketplace.showing', {
+                count: filtered.length,
+                product: filtered.length === 1 ? t('marketplace.product') : t('marketplace.products'),
+              })}
             </p>
           </div>
           <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

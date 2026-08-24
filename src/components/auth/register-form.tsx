@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useAuthStore } from '@/stores/auth-store'
+import { useT } from '@/hooks/use-t'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
@@ -12,12 +13,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { AlertCircle, Mail, Lock, User, Phone, MapPin, Building2 } from 'lucide-react'
+import { AlertCircle, Mail, Lock, User, Phone, MapPin } from 'lucide-react'
 import { toast } from 'sonner'
 import { GOVERNORATES } from '@/lib/status-config'
 
 export function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
   const { setUser } = useAuthStore()
+  const { t } = useT()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [form, setForm] = useState({
@@ -41,13 +43,13 @@ export function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void 
     setError('')
 
     if (form.password !== form.confirmPassword) {
-      setError('Passwords do not match')
+      setError(t('register.passwordsNoMatch'))
       setLoading(false)
       return
     }
 
     if (form.password.length < 6) {
-      setError('Password must be at least 6 characters')
+      setError(t('register.passwordTooShort'))
       setLoading(false)
       return
     }
@@ -67,9 +69,9 @@ export function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void 
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Registration failed')
+      if (!res.ok) throw new Error(data.error || t('common.error'))
       setUser(data.user)
-      toast.success('Account created! Pending admin approval.')
+      toast.success(t('auth.accountCreated'))
     } catch (err: any) {
       setError(err.message)
     } finally {
@@ -80,8 +82,8 @@ export function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-1.5">
-        <h2 className="text-2xl font-bold tracking-tight">Create your account</h2>
-        <p className="text-sm text-muted-foreground">Register as a marketer. Accounts require admin approval.</p>
+        <h2 className="text-2xl font-bold tracking-tight">{t('auth.register.title')}</h2>
+        <p className="text-sm text-muted-foreground">{t('auth.register.subtitle')}</p>
       </div>
 
       {error && (
@@ -92,83 +94,83 @@ export function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void 
       )}
 
       <div className="space-y-2">
-        <Label htmlFor="name">Full Name</Label>
+        <Label htmlFor="name">{t('register.fullName')}</Label>
         <div className="relative">
-          <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input id="name" placeholder="Ahmed Hassan" className="pl-9" value={form.name} onChange={(e) => update('name', e.target.value)} required />
+          <User className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input id="name" placeholder={t('register.fullNamePlaceholder')} className="ps-9" value={form.name} onChange={(e) => update('name', e.target.value)} required />
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email">{t('common.email')}</Label>
           <div className="relative">
-            <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input id="email" type="email" placeholder="you@example.com" className="pl-9" value={form.email} onChange={(e) => update('email', e.target.value)} required />
+            <Mail className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input id="email" type="email" placeholder="you@example.com" className="ps-9" value={form.email} onChange={(e) => update('email', e.target.value)} required dir="ltr" />
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="phone">Phone Number</Label>
+          <Label htmlFor="phone">{t('common.phone')}</Label>
           <div className="relative">
-            <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input id="phone" placeholder="+201234567890" className="pl-9" value={form.phone} onChange={(e) => update('phone', e.target.value)} required />
+            <Phone className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input id="phone" placeholder={t('register.phonePlaceholder')} className="ps-9" value={form.phone} onChange={(e) => update('phone', e.target.value)} required dir="ltr" />
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="space-y-2">
-          <Label htmlFor="governorate">Governorate</Label>
+          <Label htmlFor="governorate">{t('register.governorate')}</Label>
           <Select value={form.governorate} onValueChange={(v) => update('governorate', v)}>
             <SelectTrigger id="governorate" className="w-full">
-              <SelectValue placeholder="Select governorate" />
+              <SelectValue placeholder={t('register.selectGovernorate')} />
             </SelectTrigger>
             <SelectContent>
               {GOVERNORATES.map((g) => (
-                <SelectItem key={g} value={g}>{g}</SelectItem>
+                <SelectItem key={g} value={g}>{t(`governorate.${g}`)}</SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="city">City</Label>
-          <Input id="city" placeholder="Maadi" value={form.city} onChange={(e) => update('city', e.target.value)} required />
+          <Label htmlFor="city">{t('register.city')}</Label>
+          <Input id="city" placeholder={t('register.cityPlaceholder')} value={form.city} onChange={(e) => update('city', e.target.value)} required />
         </div>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="address">Address</Label>
+        <Label htmlFor="address">{t('register.address')}</Label>
         <div className="relative">
-          <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input id="address" placeholder="Street, building, apartment" className="pl-9" value={form.address} onChange={(e) => update('address', e.target.value)} required />
+          <MapPin className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input id="address" placeholder={t('register.addressPlaceholder')} className="ps-9" value={form.address} onChange={(e) => update('address', e.target.value)} required />
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="space-y-2">
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor="password">{t('register.password')}</Label>
           <div className="relative">
-            <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input id="password" type="password" placeholder="••••••••" className="pl-9" value={form.password} onChange={(e) => update('password', e.target.value)} required />
+            <Lock className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input id="password" type="password" placeholder="••••••••" className="ps-9" value={form.password} onChange={(e) => update('password', e.target.value)} required dir="ltr" />
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="confirmPassword">Confirm Password</Label>
+          <Label htmlFor="confirmPassword">{t('register.confirmPassword')}</Label>
           <div className="relative">
-            <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input id="confirmPassword" type="password" placeholder="••••••••" className="pl-9" value={form.confirmPassword} onChange={(e) => update('confirmPassword', e.target.value)} required />
+            <Lock className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input id="confirmPassword" type="password" placeholder="••••••••" className="ps-9" value={form.confirmPassword} onChange={(e) => update('confirmPassword', e.target.value)} required dir="ltr" />
           </div>
         </div>
       </div>
 
       <Button type="submit" className="w-full bg-brand-brown hover:bg-brand-brown/90 text-brand-cream" disabled={loading}>
-        {loading ? 'Creating account...' : 'Create Account'}
+        {loading ? t('auth.creatingAccount') : t('register.createAccount')}
       </Button>
 
       <p className="text-center text-xs text-muted-foreground">
-        Already have an account?{' '}
+        {t('auth.register.haveAccount')}{' '}
         <button type="button" onClick={onSwitchToLogin} className="font-medium text-primary hover:underline">
-          Sign in
+          {t('common.signIn')}
         </button>
       </p>
     </form>

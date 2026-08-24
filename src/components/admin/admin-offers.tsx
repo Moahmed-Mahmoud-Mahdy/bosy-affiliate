@@ -52,6 +52,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { toast } from 'sonner'
+import { useT } from '@/hooks/use-t'
 import { formatDate, formatEGP, formatNumber } from '@/lib/status-config'
 import {
   Tag,
@@ -123,6 +124,7 @@ function emptyForm(): FormState {
 }
 
 export function AdminOffers() {
+  const { t, locale } = useT()
   const [offers, setOffers] = useState<Offer[]>([])
   const [products, setProducts] = useState<ProductRef[]>([])
   const [loading, setLoading] = useState(true)
@@ -145,11 +147,11 @@ export function AdminOffers() {
       setOffers(offersData.offers || [])
       setProducts(productsData.products || [])
     } catch {
-      toast.error('Failed to load data')
+      toast.error(t('admin.offers.loadFailed'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     loadData()
@@ -179,23 +181,23 @@ export function AdminOffers() {
 
   const handleSave = async () => {
     if (!form.name.trim()) {
-      toast.error('Offer name is required')
+      toast.error(t('admin.offers.nameRequired'))
       return
     }
     if (!form.productId) {
-      toast.error('Please select a product')
+      toast.error(t('admin.offers.productRequired'))
       return
     }
     if (form.discountValue === '' || Number(form.discountValue) < 0) {
-      toast.error('A valid discount value is required')
+      toast.error(t('admin.offers.valueRequired'))
       return
     }
     if (form.discountType === 'PERCENTAGE' && Number(form.discountValue) > 100) {
-      toast.error('Percentage discount cannot exceed 100%')
+      toast.error(t('admin.offers.percentTooHigh'))
       return
     }
     if (form.endDate < form.startDate) {
-      toast.error('End date must be after start date')
+      toast.error(t('admin.offers.endDateBeforeStart'))
       return
     }
     setSaving(true)
@@ -217,14 +219,14 @@ export function AdminOffers() {
         body: JSON.stringify(body),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Failed to save')
+      if (!res.ok) throw new Error(data.error || t('admin.offers.saveFailed'))
       toast.success(
-        editingId ? 'Offer updated successfully' : 'Offer created successfully'
+        editingId ? t('admin.products.updated') : t('admin.products.created')
       )
       setDialogOpen(false)
       loadData()
     } catch (e: any) {
-      toast.error(e.message || 'Failed to save offer')
+      toast.error(e.message || t('admin.offers.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -237,13 +239,13 @@ export function AdminOffers() {
       const res = await fetch(`/api/offers/${deleteId}`, { method: 'DELETE' })
       if (!res.ok) {
         const data = await res.json()
-        throw new Error(data.error || 'Failed to delete')
+        throw new Error(data.error || t('admin.offers.deleteFailed'))
       }
-      toast.success('Offer deleted')
+      toast.success(t('admin.products.deleted'))
       setDeleteId(null)
       loadData()
     } catch (e: any) {
-      toast.error(e.message || 'Failed to delete offer')
+      toast.error(e.message || t('admin.offers.deleteFailed'))
     } finally {
       setDeleting(false)
     }
@@ -257,13 +259,13 @@ export function AdminOffers() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ active: next }),
       })
-      if (!res.ok) throw new Error('Failed to toggle status')
-      toast.success(`Offer ${next ? 'activated' : 'paused'}`)
+      if (!res.ok) throw new Error(t('admin.offers.toggleFailed'))
+      toast.success(next ? t('admin.offers.activated') : t('admin.offers.pausedToast'))
       setOffers((prev) =>
         prev.map((o) => (o.id === offer.id ? { ...o, active: next } : o))
       )
     } catch (e: any) {
-      toast.error(e.message || 'Failed to update status')
+      toast.error(e.message || t('admin.offers.toggleFailed'))
     }
   }
 
@@ -285,25 +287,25 @@ export function AdminOffers() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Offers"
-        description="Create promotional offers and discounts for your products"
+        title={t('admin.offers.title')}
+        description={t('admin.offers.subtitle')}
         icon={Tag}
         action={
           <Button
             onClick={openCreate}
             className="bg-brand-gold text-brand-brown hover:bg-brand-gold/90"
           >
-            <Plus className="h-4 w-4" /> Create Offer
+            <Plus className="h-4 w-4" /> {t('admin.offers.createOffer')}
           </Button>
         }
       />
 
       {/* KPI Cards */}
       <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
-        <KpiCard title="Total Offers" value={formatNumber(offers.length)} icon={Tag} />
+        <KpiCard title={t('admin.kpi.totalOffers')} value={formatNumber(offers.length, locale)} icon={Tag} />
         <KpiCard
-          title="Active Offers"
-          value={formatNumber(activeCount)}
+          title={t('admin.kpi.activeOffers')}
+          value={formatNumber(activeCount, locale)}
           icon={Power}
           variant="gold"
         />
@@ -321,14 +323,14 @@ export function AdminOffers() {
           ) : offers.length === 0 ? (
             <EmptyState
               icon={Tag}
-              title="No offers yet"
-              description="Create promotional offers to boost product sales and attract marketers."
+              title={t('admin.offers.noOffers')}
+              description={t('admin.offers.noOffersDesc')}
               action={
                 <Button
                   onClick={openCreate}
                   className="bg-brand-gold text-brand-brown hover:bg-brand-gold/90"
                 >
-                  <Plus className="h-4 w-4" /> Create Offer
+                  <Plus className="h-4 w-4" /> {t('admin.offers.createOffer')}
                 </Button>
               }
             />
@@ -337,13 +339,13 @@ export function AdminOffers() {
               <Table>
                 <TableHeader className="sticky top-0 bg-card z-10">
                   <TableRow>
-                    <TableHead className="min-w-[200px]">Offer</TableHead>
-                    <TableHead className="min-w-[180px]">Product</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead className="text-right">Value</TableHead>
-                    <TableHead className="min-w-[220px]">Period</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead className="min-w-[200px]">{t('admin.offers.col.offerName')}</TableHead>
+                    <TableHead className="min-w-[180px]">{t('admin.offers.col.product')}</TableHead>
+                    <TableHead>{t('admin.offers.col.type')}</TableHead>
+                    <TableHead className="text-end">{t('admin.offers.col.value')}</TableHead>
+                    <TableHead className="min-w-[220px]">{t('admin.offers.col.period')}</TableHead>
+                    <TableHead>{t('common.status')}</TableHead>
+                    <TableHead className="text-end">{t('common.actions')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -364,12 +366,12 @@ export function AdminOffers() {
                               </p>
                               <p className="text-xs text-muted-foreground">
                                 {live
-                                  ? 'Live now'
+                                  ? t('admin.offers.status.live')
                                   : expired
-                                    ? 'Ended'
+                                    ? t('admin.offers.status.expired')
                                     : scheduled
-                                      ? 'Scheduled'
-                                      : 'Paused'}
+                                      ? t('admin.offers.status.scheduled')
+                                      : t('admin.offers.status.paused')}
                               </p>
                             </div>
                           </div>
@@ -384,67 +386,67 @@ export function AdminOffers() {
                         <TableCell>
                           {offer.discountType === 'PERCENTAGE' ? (
                             <Badge variant="outline" className="gap-1">
-                              <Percent className="h-3 w-3" /> Percentage
+                              <Percent className="h-3 w-3" /> {t('admin.offers.type.percentage')}
                             </Badge>
                           ) : (
                             <Badge variant="outline" className="gap-1">
-                              <BadgeDollarSign className="h-3 w-3" /> Fixed
+                              <BadgeDollarSign className="h-3 w-3" /> {t('admin.offers.type.fixed')}
                             </Badge>
                           )}
                         </TableCell>
-                        <TableCell className="text-right font-semibold">
+                        <TableCell className="text-end font-semibold">
                           {offer.discountType === 'PERCENTAGE'
-                            ? `${formatNumber(offer.discountValue)}%`
-                            : formatEGP(offer.discountValue)}
+                            ? `${formatNumber(offer.discountValue, locale)}%`
+                            : formatEGP(offer.discountValue, locale)}
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1.5 text-sm">
                             <CalendarClock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                            <span>{formatDate(offer.startDate)}</span>
+                            <span>{formatDate(offer.startDate, locale)}</span>
                             <span className="text-muted-foreground">→</span>
-                            <span>{formatDate(offer.endDate)}</span>
+                            <span>{formatDate(offer.endDate, locale)}</span>
                           </div>
                         </TableCell>
                         <TableCell>
                           {live ? (
                             <Badge className="bg-emerald-100 text-emerald-900 border-emerald-300">
-                              Live
+                              {t('admin.offers.status.live')}
                             </Badge>
                           ) : expired ? (
-                            <Badge variant="secondary">Expired</Badge>
+                            <Badge variant="secondary">{t('admin.offers.status.expired')}</Badge>
                           ) : scheduled ? (
                             <Badge
                               variant="outline"
                               className="text-amber-900 bg-amber-100 border-amber-300"
                             >
-                              Scheduled
+                              {t('admin.offers.status.scheduled')}
                             </Badge>
                           ) : (
-                            <Badge variant="secondary">Paused</Badge>
+                            <Badge variant="secondary">{t('admin.offers.status.paused')}</Badge>
                           )}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-end">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button variant="ghost" size="icon">
                                 <MoreVertical className="h-4 w-4" />
-                                <span className="sr-only">Open actions</span>
+                                <span className="sr-only">{t('common.openActions')}</span>
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               <DropdownMenuItem onClick={() => openEdit(offer)}>
-                                <Pencil className="h-4 w-4" /> Edit
+                                <Pencil className="h-4 w-4" /> {t('common.edit')}
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => toggleActive(offer)}>
                                 <Power className="h-4 w-4" />{' '}
-                                {offer.active ? 'Pause' : 'Activate'}
+                                {offer.active ? t('admin.offers.togglePause') : t('admin.offers.toggleActivate')}
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 variant="destructive"
                                 onClick={() => setDeleteId(offer.id)}
                               >
-                                <Trash2 className="h-4 w-4" /> Delete
+                                <Trash2 className="h-4 w-4" /> {t('common.delete')}
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -463,40 +465,40 @@ export function AdminOffers() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-[520px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editingId ? 'Edit Offer' : 'Create Offer'}</DialogTitle>
+            <DialogTitle>{editingId ? t('admin.offers.editTitle') : t('admin.offers.createTitle')}</DialogTitle>
             <DialogDescription>
               {editingId
-                ? 'Update offer details below.'
-                : 'Create a new promotional offer for a product.'}
+                ? t('admin.offers.editDesc')
+                : t('admin.offers.createDesc')}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">
             <div className="grid gap-2">
               <Label htmlFor="name">
-                Offer Name <span className="text-destructive">*</span>
+                {t('admin.offers.fields.offerName')} <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="name"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="Summer Sale - 20% Off"
+                placeholder={t('admin.offers.namePlaceholder')}
               />
             </div>
             <div className="grid gap-2">
               <Label>
-                Product <span className="text-destructive">*</span>
+                {t('admin.offers.fields.product')} <span className="text-destructive">*</span>
               </Label>
               <Select
                 value={form.productId}
                 onValueChange={(v) => setForm({ ...form, productId: v })}
               >
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select a product" />
+                  <SelectValue placeholder={t('admin.offers.fields.selectProduct')} />
                 </SelectTrigger>
                 <SelectContent>
                   {products.length === 0 ? (
                     <SelectItem value="none" disabled>
-                      No products available
+                      {t('admin.offers.noProductsAvailable')}
                     </SelectItem>
                   ) : (
                     products.map((p) => (
@@ -510,7 +512,7 @@ export function AdminOffers() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-2">
-                <Label>Discount Type</Label>
+                <Label>{t('admin.offers.fields.discountType')}</Label>
                 <Select
                   value={form.discountType}
                   onValueChange={(v: 'PERCENTAGE' | 'FIXED') =>
@@ -521,14 +523,14 @@ export function AdminOffers() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="PERCENTAGE">Percentage (%)</SelectItem>
-                    <SelectItem value="FIXED">Fixed (EGP)</SelectItem>
+                    <SelectItem value="PERCENTAGE">{t('admin.offers.percentageShort')}</SelectItem>
+                    <SelectItem value="FIXED">{t('admin.offers.fixedShort')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="discountValue">
-                  Discount Value <span className="text-destructive">*</span>
+                  {t('admin.offers.fields.discountValue')} <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="discountValue"
@@ -545,7 +547,7 @@ export function AdminOffers() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-2">
-                <Label htmlFor="startDate">Start Date</Label>
+                <Label htmlFor="startDate">{t('admin.offers.fields.startDate')}</Label>
                 <Input
                   id="startDate"
                   type="date"
@@ -556,7 +558,7 @@ export function AdminOffers() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="endDate">End Date</Label>
+                <Label htmlFor="endDate">{t('admin.offers.fields.endDate')}</Label>
                 <Input
                   id="endDate"
                   type="date"
@@ -566,12 +568,12 @@ export function AdminOffers() {
               </div>
             </div>
             <div className="flex items-center justify-between rounded-md border p-3">
-              <div className="pr-3">
+              <div className="pe-3">
                 <Label htmlFor="active" className="cursor-pointer">
-                  Active
+                  {t('common.active')}
                 </Label>
                 <p className="text-xs text-muted-foreground">
-                  Inactive offers won&apos;t be applied to products
+                  {t('admin.offers.activeHint')}
                 </p>
               </div>
               <Switch
@@ -583,7 +585,7 @@ export function AdminOffers() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               onClick={handleSave}
@@ -591,7 +593,7 @@ export function AdminOffers() {
               className="bg-brand-gold text-brand-brown hover:bg-brand-gold/90"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              {editingId ? 'Save Changes' : 'Create Offer'}
+              {editingId ? t('admin.offers.saveChanges') : t('admin.offers.createOffer')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -604,13 +606,13 @@ export function AdminOffers() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this offer?</AlertDialogTitle>
+            <AlertDialogTitle>{t('admin.offers.deleteTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. The offer will be permanently removed.
+              {t('admin.offers.deleteDesc')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting}>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault()
@@ -620,7 +622,7 @@ export function AdminOffers() {
               className="bg-brand-red text-white hover:bg-brand-red/90"
             >
               {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
-              Delete
+              {t('common.delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

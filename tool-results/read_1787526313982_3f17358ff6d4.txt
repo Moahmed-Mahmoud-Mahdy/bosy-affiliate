@@ -1,0 +1,774 @@
+     1→'use client'
+     2→
+     3→import { useState, useEffect, useCallback } from 'react'
+     4→import { PageHeader } from '@/components/shared/page-header'
+     5→import { EmptyState } from '@/components/shared/empty-state'
+     6→import { OrderStatusBadge, PaymentStatusBadge } from '@/components/shared/status-badges'
+     7→import { Button } from '@/components/ui/button'
+     8→import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+     9→import { Input } from '@/components/ui/input'
+    10→import { Label } from '@/components/ui/label'
+    11→import { Textarea } from '@/components/ui/textarea'
+    12→import { Badge } from '@/components/ui/badge'
+    13→import { Skeleton } from '@/components/ui/skeleton'
+    14→import { Separator } from '@/components/ui/separator'
+    15→import {
+    16→  AlertDialog,
+    17→  AlertDialogAction,
+    18→  AlertDialogCancel,
+    19→  AlertDialogContent,
+    20→  AlertDialogDescription,
+    21→  AlertDialogFooter,
+    22→  AlertDialogHeader,
+    23→  AlertDialogTitle,
+    24→} from '@/components/ui/alert-dialog'
+    25→import { toast } from 'sonner'
+    26→import { useUIStore } from '@/stores/ui-store'
+    27→import { formatEGP, formatDateTime, formatDate } from '@/lib/status-config'
+    28→import {
+    29→  ArrowLeft,
+    30→  Package,
+    31→  FileText,
+    32→  User,
+    33→  Phone,
+    34→  MapPin,
+    35→  Truck,
+    36→  Wallet,
+    37→  Receipt,
+    38→  Banknote,
+    39→  TrendingUp,
+    40→  AlertCircle,
+    41→  Loader2,
+    42→  XCircle,
+    43→  Check,
+    44→  Clock,
+    45→  PackageCheck,
+    46→  ShoppingBag,
+    47→  StickyNote,
+    48→  MessageSquare,
+    49→} from 'lucide-react'
+    50→
+    51→// ===== Types =====
+    52→interface ProductRef {
+    53→  id: string
+    54→  name: string
+    55→  description: string | null
+    56→  images: string
+    57→  finalPrice: number
+    58→}
+    59→
+    60→interface ShippingRef {
+    61→  id?: string
+    62→  shippingCompany: string | null
+    63→  trackingNumber: string | null
+    64→  shippingStatus: string
+    65→  shippedAt: string | null
+    66→  deliveredAt: string | null
+    67→  notes: string | null
+    68→}
+    69→
+    70→interface WalletTransaction {
+    71→  id: string
+    72→  type: string
+    73→  amount: number
+    74→  status: string // PENDING | AVAILABLE | COMPLETED | CANCELLED
+    75→  description: string
+    76→  createdAt: string
+    77→}
+    78→
+    79→interface Order {
+    80→  id: string
+    81→  orderNumber: string
+    82→  type: string
+    83→  customerName: string
+    84→  customerPhone: string
+    85→  customerSecondaryPhone: string | null
+    86→  customerGovernorate: string
+    87→  customerCity: string
+    88→  customerAddress: string
+    89→  customerNotes: string | null
+    90→  customerReference: string | null
+    91→  productId: string | null
+    92→  basePrice: number | null
+    93→  sellingPrice: number
+    94→  marketerProfit: number
+    95→  requestedProduct: string | null
+    96→  description: string | null
+    97→  actualCost: number | null
+    98→  shippingFee: number
+    99→  customerTotal: number
+   100→  depositAmount: number
+   101→  remainingAmount: number
+   102→  orderStatus: string
+   103→  paymentMethod: string
+   104→  paymentStatus: string
+   105→  rejectionReason: string | null
+   106→  cancellationReason: string | null
+   107→  approvedAt: string | null
+   108→  createdAt: string
+   109→  product: ProductRef | null
+   110→  shipping: ShippingRef | null
+   111→  walletTransaction: WalletTransaction | null
+   112→}
+   113→
+   114→function parseImages(images: string | null | undefined): string[] {
+   115→  if (!images) return []
+   116→  try {
+   117→    const parsed = JSON.parse(images)
+   118→    return Array.isArray(parsed) ? parsed.filter(Boolean) : []
+   119→  } catch {
+   120→    return []
+   121→  }
+   122→}
+   123→
+   124→// Status lifecycle steps for the visual stepper
+   125→const LIFECYCLE_STEPS = [
+   126→  { key: 'PENDING', label: 'Pending' },
+   127→  { key: 'APPROVED', label: 'Approved' },
+   128→  { key: 'PREPARING', label: 'Preparing' },
+   129→  { key: 'SHIPPED', label: 'Shipped' },
+   130→  { key: 'OUT_FOR_DELIVERY', label: 'Out for Delivery' },
+   131→  { key: 'DELIVERED', label: 'Delivered' },
+   132→]
+   133→
+   134→function getStepIndex(status: string): number {
+   135→  const idx = LIFECYCLE_STEPS.findIndex((s) => s.key === status)
+   136→  if (idx >= 0) return idx
+   137→  if (status === 'REJECTED') return 0
+   138→  if (status === 'CANCELLED') return 0
+   139→  return -1
+   140→}
+   141→
+   142→export function OrderDetails() {
+   143→  const { params, setView } = useUIStore()
+   144→  const orderId: string | undefined = params?.orderId
+   145→
+   146→  const [order, setOrder] = useState<Order | null>(null)
+   147→  const [loading, setLoading] = useState(true)
+   148→  const [notFound, setNotFound] = useState(false)
+   149→  const [cancelOpen, setCancelOpen] = useState(false)
+   150→  const [cancelReason, setCancelReason] = useState('')
+   151→  const [cancelling, setCancelling] = useState(false)
+   152→
+   153→  const loadOrder = useCallback(async () => {
+   154→    if (!orderId) {
+   155→      setNotFound(true)
+   156→      setLoading(false)
+   157→      return
+   158→    }
+   159→    setLoading(true)
+   160→    try {
+   161→      const res = await fetch(`/api/orders/${orderId}`)
+   162→      if (!res.ok) {
+   163→        const data = await res.json()
+   164→        throw new Error(data.error || 'Failed to load order')
+   165→      }
+   166→      const data = await res.json()
+   167→      setOrder(data.order)
+   168→    } catch (e: any) {
+   169→      toast.error(e.message || 'Failed to load order')
+   170→      setNotFound(true)
+   171→    } finally {
+   172→      setLoading(false)
+   173→    }
+   174→  }, [orderId])
+   175→
+   176→  useEffect(() => {
+   177→    loadOrder()
+   178→  }, [loadOrder])
+   179→
+   180→  const handleCancel = async () => {
+   181→    if (!order) return
+   182→    if (!cancelReason.trim()) {
+   183→      toast.error('Please provide a cancellation reason')
+   184→      return
+   185→    }
+   186→    setCancelling(true)
+   187→    try {
+   188→      const res = await fetch(`/api/orders/${order.id}/status`, {
+   189→        method: 'PATCH',
+   190→        headers: { 'Content-Type': 'application/json' },
+   191→        body: JSON.stringify({
+   192→          orderStatus: 'CANCELLED',
+   193→          reason: cancelReason.trim(),
+   194→        }),
+   195→      })
+   196→      const data = await res.json()
+   197→      if (!res.ok) throw new Error(data.error || 'Failed to cancel order')
+   198→      toast.success('Order cancelled')
+   199→      setOrder(data.order)
+   200→      setCancelOpen(false)
+   201→      setCancelReason('')
+   202→    } catch (e: any) {
+   203→      toast.error(e.message || 'Failed to cancel order')
+   204→    } finally {
+   205→      setCancelling(false)
+   206→    }
+   207→  }
+   208→
+   209→  if (loading) {
+   210→    return (
+   211→      <div className="space-y-6">
+   212→        <Button variant="ghost" size="sm" onClick={() => setView('my-orders')} className="mb-2">
+   213→          <ArrowLeft className="h-4 w-4" /> Back to My Orders
+   214→        </Button>
+   215→        <Skeleton className="h-8 w-1/2" />
+   216→        <div className="grid gap-4 md:grid-cols-2">
+   217→          <Skeleton className="h-64 w-full" />
+   218→          <Skeleton className="h-64 w-full" />
+   219→        </div>
+   220→        <Skeleton className="h-32 w-full" />
+   221→      </div>
+   222→    )
+   223→  }
+   224→
+   225→  if (notFound || !order) {
+   226→    return (
+   227→      <div className="space-y-6">
+   228→        <Button variant="ghost" size="sm" onClick={() => setView('my-orders')} className="mb-2">
+   229→          <ArrowLeft className="h-4 w-4" /> Back to My Orders
+   230→        </Button>
+   231→        <EmptyState
+   232→          icon={Package}
+   233→          title="Order not found"
+   234→          description="This order may have been removed, or you don't have permission to view it."
+   235→          action={
+   236→            <Button onClick={() => setView('my-orders')} variant="outline">
+   237→              <ArrowLeft className="h-4 w-4" /> Back to My Orders
+   238→            </Button>
+   239→          }
+   240→        />
+   241→      </div>
+   242→    )
+   243→  }
+   244→
+   245→  const images = parseImages(order.product?.images)
+   246→  const isRejected = order.orderStatus === 'REJECTED'
+   247→  const isCancelled = order.orderStatus === 'CANCELLED'
+   248→  const isPending = order.orderStatus === 'PENDING'
+   249→  const isDelivered = order.orderStatus === 'DELIVERED'
+   250→  const stepIndex = getStepIndex(order.orderStatus)
+   251→  const wt = order.walletTransaction
+   252→  const isCommissionPending = order.type === 'COMMISSION' && order.actualCost == null
+   253→
+   254→  return (
+   255→    <div className="space-y-6">
+   256→      <Button variant="ghost" size="sm" onClick={() => setView('my-orders')} className="mb-2 -ml-2">
+   257→        <ArrowLeft className="h-4 w-4" /> Back to My Orders
+   258→      </Button>
+   259→
+   260→      <PageHeader
+   261→        title={order.orderNumber}
+   262→        description={`Placed on ${formatDateTime(order.createdAt)}`}
+   263→        action={
+   264→          <div className="flex items-center gap-2 flex-wrap">
+   265→            <Badge
+   266→              variant="outline"
+   267→              className={
+   268→                order.type === 'COMMISSION'
+   269→                  ? 'border-primary/40 text-primary bg-primary/10'
+   270→                  : 'border-brand-brown/30 text-brand-brown'
+   271→              }
+   272→            >
+   273→              {order.type === 'COMMISSION' ? (
+   274→                <>
+   275→                  <FileText className="h-3 w-3 mr-0.5" /> Commission
+   276→                </>
+   277→              ) : (
+   278→                <>
+   279→                  <Package className="h-3 w-3 mr-0.5" /> Product
+   280→                </>
+   281→              )}
+   282→            </Badge>
+   283→            <OrderStatusBadge status={order.orderStatus} />
+   284→          </div>
+   285→        }
+   286→      />
+   287→
+   288→      {/* Rejection banner */}
+   289→      {isRejected && order.rejectionReason && (
+   290→        <div className="rounded-lg border border-red-200 bg-red-50 p-4 flex items-start gap-3">
+   291→          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-red-100 text-red-700">
+   292→            <AlertCircle className="h-5 w-5" />
+   293→          </div>
+   294→          <div className="min-w-0">
+   295→            <p className="text-sm font-semibold text-red-900">This order was rejected</p>
+   296→            <p className="text-sm text-red-700 mt-0.5">{order.rejectionReason}</p>
+   297→            <p className="text-xs text-red-600 mt-2">
+   298→              You can submit a new order with corrected details if needed.
+   299→            </p>
+   300→          </div>
+   301→        </div>
+   302→      )}
+   303→
+   304→      {/* Cancellation banner */}
+   305→      {isCancelled && order.cancellationReason && (
+   306→        <div className="rounded-lg border border-gray-300 bg-gray-50 p-4 flex items-start gap-3">
+   307→          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-200 text-gray-700">
+   308→            <XCircle className="h-5 w-5" />
+   309→          </div>
+   310→          <div className="min-w-0">
+   311→            <p className="text-sm font-semibold text-gray-900">This order was cancelled</p>
+   312→            <p className="text-sm text-gray-700 mt-0.5">{order.cancellationReason}</p>
+   313→          </div>
+   314→        </div>
+   315→      )}
+   316→
+   317→      {/* Cancel CTA */}
+   318→      {isPending && (
+   319→        <div className="rounded-lg border border-brand-gold/40 bg-brand-gold/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+   320→          <div className="flex items-start gap-3">
+   321→            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-gold/20 text-brand-gold">
+   322→              <Clock className="h-5 w-5" />
+   323→            </div>
+   324→            <div>
+   325→              <p className="text-sm font-semibold text-brand-brown">Awaiting admin review</p>
+   326→              <p className="text-sm text-muted-foreground">
+   327→                This order is pending approval. You can cancel it before it&apos;s approved if needed.
+   328→              </p>
+   329→            </div>
+   330→          </div>
+   331→          <Button
+   332→            variant="outline"
+   333→            onClick={() => setCancelOpen(true)}
+   334→            className="border-brand-red/40 text-brand-red hover:bg-brand-red/5 shrink-0"
+   335→          >
+   336→            <XCircle className="h-4 w-4" /> Cancel Order
+   337→          </Button>
+   338→        </div>
+   339→      )}
+   340→
+   341→      {/* Commission pending cost notice */}
+   342→      {isCommissionPending && (
+   343→        <div className="rounded-lg border border-brand-gold/40 bg-brand-gold/10 p-4 flex items-start gap-3">
+   344→          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-gold/30 text-brand-gold">
+   345→            <Wallet className="h-5 w-5" />
+   346→          </div>
+   347→          <div>
+   348→            <p className="text-sm font-semibold text-brand-brown">Profit pending admin review</p>
+   349→            <p className="text-sm text-brand-brown/80">
+   350→              For commission orders, profit is calculated once an admin approves your request and sets
+   351→              the actual cost. Your profit will be <span className="font-medium">Selling Price − Actual Cost</span>.
+   352→            </p>
+   353→          </div>
+   354→        </div>
+   355→      )}
+   356→
+   357→      {/* Order Status Timeline */}
+   358→      {!isRejected && !isCancelled && (
+   359→        <Card>
+   360→          <CardHeader className="pb-3">
+   361→            <CardTitle className="text-sm flex items-center gap-2">
+   362→              <PackageCheck className="h-4 w-4 text-brand-gold" /> Order Progress
+   363→            </CardTitle>
+   364→          </CardHeader>
+   365→          <CardContent className="pt-0">
+   366→            <div className="flex items-center overflow-x-auto pb-2 -mx-1 px-1">
+   367→              {LIFECYCLE_STEPS.map((step, idx) => {
+   368→                const isComplete = stepIndex >= 0 && idx < stepIndex
+   369→                const isCurrent = idx === stepIndex
+   370→                const isFuture = stepIndex >= 0 && idx > stepIndex
+   371→                return (
+   372→                  <div key={step.key} className="flex items-center min-w-fit">
+   373→                    <div className="flex flex-col items-center text-center min-w-[80px]">
+   374→                      <div
+   375→                        className={`flex h-9 w-9 items-center justify-center rounded-full border-2 transition-colors ${
+   376→                          isComplete
+   377→                            ? 'bg-emerald-600 border-emerald-600 text-white'
+   378→                            : isCurrent
+   379→                            ? 'bg-brand-gold border-brand-gold text-brand-brown'
+   380→                            : isFuture
+   381→                            ? 'bg-muted border-muted-foreground/30 text-muted-foreground'
+   382→                            : 'bg-muted border-muted-foreground/30 text-muted-foreground'
+   383→                        }`}
+   384→                      >
+   385→                        {isComplete ? (
+   386→                          <Check className="h-4 w-4" />
+   387→                        ) : isCurrent ? (
+   388→                          <span className="text-xs font-bold">{idx + 1}</span>
+   389→                        ) : (
+   390→                          <span className="text-xs font-medium">{idx + 1}</span>
+   391→                        )}
+   392→                      </div>
+   393→                      <span
+   394→                        className={`mt-1.5 text-xs whitespace-nowrap ${
+   395→                          isCurrent
+   396→                            ? 'font-semibold text-brand-brown'
+   397→                            : isComplete
+   398→                            ? 'text-emerald-700 font-medium'
+   399→                            : 'text-muted-foreground'
+   400→                        }`}
+   401→                      >
+   402→                        {step.label}
+   403→                      </span>
+   404→                    </div>
+   405→                    {idx < LIFECYCLE_STEPS.length - 1 && (
+   406→                      <div
+   407→                        className={`h-0.5 w-10 sm:w-16 mx-1 shrink-0 ${
+   408→                          isComplete ? 'bg-emerald-600' : 'bg-muted-foreground/20'
+   409→                        }`}
+   410→                      />
+   411→                    )}
+   412→                  </div>
+   413→                )
+   414→              })}
+   415→            </div>
+   416→            {isDelivered && (
+   417→              <p className="mt-3 text-xs text-emerald-700 flex items-center gap-1">
+   418→                <Check className="h-3.5 w-3.5" /> Order delivered on{' '}
+   419→                {order.shipping?.deliveredAt ? formatDate(order.shipping.deliveredAt) : 'recently'}
+   420→              </p>
+   421→            )}
+   422→          </CardContent>
+   423→        </Card>
+   424→      )}
+   425→
+   426→      <div className="grid gap-4 md:grid-cols-2">
+   427→        {/* Customer Info */}
+   428→        <Card>
+   429→          <CardHeader className="pb-3">
+   430→            <CardTitle className="text-sm flex items-center gap-2">
+   431→              <User className="h-4 w-4 text-brand-gold" /> Customer Information
+   432→            </CardTitle>
+   433→          </CardHeader>
+   434→          <CardContent className="space-y-2.5 text-sm pt-0">
+   435→            <div className="flex justify-between gap-2">
+   436→              <span className="text-muted-foreground">Name</span>
+   437→              <span className="font-medium text-right">{order.customerName}</span>
+   438→            </div>
+   439→            <div className="flex justify-between gap-2">
+   440→              <span className="text-muted-foreground flex items-center gap-1">
+   441→                <Phone className="h-3 w-3" /> Phone
+   442→              </span>
+   443→              <span className="font-medium">{order.customerPhone}</span>
+   444→            </div>
+   445→            {order.customerSecondaryPhone && (
+   446→              <div className="flex justify-between gap-2">
+   447→                <span className="text-muted-foreground">Secondary</span>
+   448→                <span className="font-medium">{order.customerSecondaryPhone}</span>
+   449→              </div>
+   450→            )}
+   451→            <div className="flex justify-between gap-2">
+   452→              <span className="text-muted-foreground flex items-center gap-1">
+   453→                <MapPin className="h-3 w-3" /> City
+   454→              </span>
+   455→              <span className="font-medium text-right">
+   456→                {order.customerCity}, {order.customerGovernorate}
+   457→              </span>
+   458→            </div>
+   459→            <div>
+   460→              <span className="text-muted-foreground">Address</span>
+   461→              <p className="mt-0.5">{order.customerAddress}</p>
+   462→            </div>
+   463→            {order.customerNotes && (
+   464→              <div>
+   465→                <span className="text-muted-foreground flex items-center gap-1">
+   466→                  <StickyNote className="h-3 w-3" /> Notes
+   467→                </span>
+   468→                <p className="mt-0.5">{order.customerNotes}</p>
+   469→              </div>
+   470→            )}
+   471→            {order.customerReference && (
+   472→              <div>
+   473→                <span className="text-muted-foreground">Reference</span>
+   474→                <p className="mt-0.5 font-mono text-xs">{order.customerReference}</p>
+   475→              </div>
+   476→            )}
+   477→          </CardContent>
+   478→        </Card>
+   479→
+   480→        {/* Product / Request */}
+   481→        <Card>
+   482→          <CardHeader className="pb-3">
+   483→            <CardTitle className="text-sm flex items-center gap-2">
+   484→              {order.type === 'COMMISSION' ? (
+   485→                <><FileText className="h-4 w-4 text-brand-gold" /> Requested</>
+   486→              ) : (
+   487→                <><Package className="h-4 w-4 text-brand-gold" /> Product</>
+   488→              )}
+   489→            </CardTitle>
+   490→          </CardHeader>
+   491→          <CardContent className="space-y-3 text-sm pt-0">
+   492→            {order.type === 'PRODUCT' && order.product ? (
+   493→              <>
+   494→                <div className="flex items-center gap-3">
+   495→                  <div className="h-20 w-20 shrink-0 rounded-md overflow-hidden bg-muted border border-border flex items-center justify-center">
+   496→                    {images[0] ? (
+   497→                      <img src={images[0]} alt={order.product.name} className="h-full w-full object-cover" />
+   498→                    ) : (
+   499→                      <Package className="h-8 w-8 text-muted-foreground" />
+   500→                    )}
+   501→                  </div>
+   502→                  <div className="min-w-0">
+   503→                    <p className="font-medium truncate">{order.product.name}</p>
+   504→                    <p className="text-xs text-muted-foreground">
+   505→                      Catalog base: {formatEGP(order.product.finalPrice)}
+   506→                    </p>
+   507→                  </div>
+   508→                </div>
+   509→                {order.product.description && (
+   510→                  <p className="text-xs text-muted-foreground line-clamp-3">{order.product.description}</p>
+   511→                )}
+   512→              </>
+   513→            ) : (
+   514→              <>
+   515→                <div>
+   516→                  <span className="text-muted-foreground">Requested product/service</span>
+   517→                  <p className="mt-0.5 font-medium">{order.requestedProduct || '—'}</p>
+   518→                </div>
+   519→                {order.description && (
+   520→                  <div>
+   521→                    <span className="text-muted-foreground flex items-center gap-1">
+   522→                      <MessageSquare className="h-3 w-3" /> Description
+   523→                    </span>
+   524→                    <p className="mt-0.5 text-sm whitespace-pre-wrap">{order.description}</p>
+   525→                  </div>
+   526→                )}
+   527→              </>
+   528→            )}
+   529→          </CardContent>
+   530→        </Card>
+   531→      </div>
+   532→
+   533→      {/* Financial Breakdown */}
+   534→      <Card className="border-brand-gold/30">
+   535→        <CardHeader className="pb-3">
+   536→          <CardTitle className="text-sm flex items-center gap-2">
+   537→            <Wallet className="h-4 w-4 text-brand-gold" /> Financial Breakdown
+   538→          </CardTitle>
+   539→          <CardDescription className="text-xs">
+   540→            {order.approvedAt
+   541→              ? `Frozen at approval on ${formatDate(order.approvedAt)}`
+   542→              : 'Values may update upon approval'}
+   543→          </CardDescription>
+   544→        </CardHeader>
+   545→        <CardContent className="pt-0 space-y-3">
+   546→          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+   547→            <div className="flex justify-between">
+   548→              <span className="text-muted-foreground">Base price</span>
+   549→              <span className="font-medium">
+   550→                {order.basePrice != null ? formatEGP(order.basePrice) : '—'}
+   551→              </span>
+   552→            </div>
+   553→            <div className="flex justify-between">
+   554→              <span className="text-muted-foreground">Selling price</span>
+   555→              <span className="font-medium">{formatEGP(order.sellingPrice)}</span>
+   556→            </div>
+   557→            {order.type === 'COMMISSION' && (
+   558→              <div className="flex justify-between">
+   559→                <span className="text-muted-foreground">Actual cost</span>
+   560→                <span className="font-medium">
+   561→                  {order.actualCost != null ? formatEGP(order.actualCost) : 'Pending admin'}
+   562→                </span>
+   563→              </div>
+   564→            )}
+   565→            <div className="flex justify-between">
+   566→              <span className="text-muted-foreground">Shipping fee</span>
+   567→              <span className="font-medium">{formatEGP(order.shippingFee)}</span>
+   568→            </div>
+   569→            <div className="flex justify-between">
+   570→              <span className="text-muted-foreground">Customer total</span>
+   571→              <span className="font-semibold">{formatEGP(order.customerTotal)}</span>
+   572→            </div>
+   573→            <div className="flex justify-between">
+   574→              <span className="text-muted-foreground flex items-center gap-1">
+   575→                {order.paymentMethod === 'DEPOSIT' ? (
+   576→                  <><Banknote className="h-3 w-3" /> Deposit paid</>
+   577→                ) : (
+   578→                  <><Receipt className="h-3 w-3" /> COD</>
+   579→                )}
+   580→              </span>
+   581→              <span className="font-medium">{formatEGP(order.depositAmount)}</span>
+   582→            </div>
+   583→            <div className="flex justify-between">
+   584→              <span className="text-muted-foreground">Remaining</span>
+   585→              <span className="font-medium">{formatEGP(order.remainingAmount)}</span>
+   586→            </div>
+   587→            <div className="flex justify-between">
+   588→              <span className="text-muted-foreground">Payment status</span>
+   589→              <PaymentStatusBadge status={order.paymentStatus} />
+   590→            </div>
+   591→          </div>
+   592→
+   593→          <Separator />
+   594→
+   595→          {/* Profit Highlight */}
+   596→          <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 flex items-center justify-between">
+   597→            <div className="flex items-center gap-2">
+   598→              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+   599→                <TrendingUp className="h-4 w-4" />
+   600→              </div>
+   601→              <div>
+   602→                <p className="text-xs font-medium text-emerald-900">Your Profit</p>
+   603→                <p className="text-xs text-emerald-700">
+   604→                  {order.type === 'PRODUCT' && 'Selling price − Base price'}
+   605→                  {order.type === 'COMMISSION' && order.actualCost != null && 'Selling price − Actual cost'}
+   606→                  {order.type === 'COMMISSION' && order.actualCost == null && 'Set by admin at approval'}
+   607→                </p>
+   608→              </div>
+   609→            </div>
+   610→            <p className={`text-xl font-bold ${order.marketerProfit > 0 ? 'text-emerald-700' : 'text-muted-foreground'}`}>
+   611→              {isCommissionPending ? '—' : formatEGP(order.marketerProfit)}
+   612→            </p>
+   613→          </div>
+   614→        </CardContent>
+   615→      </Card>
+   616→
+   617→      {/* Shipping Info */}
+   618→      {order.shipping && (
+   619→        <Card>
+   620→          <CardHeader className="pb-3">
+   621→            <CardTitle className="text-sm flex items-center gap-2">
+   622→              <Truck className="h-4 w-4 text-brand-gold" /> Shipping Information
+   623→            </CardTitle>
+   624→          </CardHeader>
+   625→          <CardContent className="pt-0 space-y-2 text-sm">
+   626→            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+   627→              <div className="flex justify-between">
+   628→                <span className="text-muted-foreground">Shipping company</span>
+   629→                <span className="font-medium">{order.shipping.shippingCompany || '—'}</span>
+   630→              </div>
+   631→              <div className="flex justify-between">
+   632→                <span className="text-muted-foreground">Tracking #</span>
+   633→                <span className="font-mono text-xs">{order.shipping.trackingNumber || '—'}</span>
+   634→              </div>
+   635→              <div className="flex justify-between">
+   636→                <span className="text-muted-foreground">Shipping status</span>
+   637→                <Badge variant="outline">{order.shipping.shippingStatus}</Badge>
+   638→              </div>
+   639→              <div className="flex justify-between">
+   640→                <span className="text-muted-foreground">Shipped at</span>
+   641→                <span>{order.shipping.shippedAt ? formatDate(order.shipping.shippedAt) : '—'}</span>
+   642→              </div>
+   643→              <div className="flex justify-between">
+   644→                <span className="text-muted-foreground">Delivered at</span>
+   645→                <span>{order.shipping.deliveredAt ? formatDate(order.shipping.deliveredAt) : '—'}</span>
+   646→              </div>
+   647→            </div>
+   648→            {order.shipping.notes && (
+   649→              <div>
+   650→                <span className="text-muted-foreground">Notes</span>
+   651→                <p className="mt-0.5 text-sm">{order.shipping.notes}</p>
+   652→              </div>
+   653→            )}
+   654→          </CardContent>
+   655→        </Card>
+   656→      )}
+   657→
+   658→      {/* Wallet Transaction / Earning */}
+   659→      {wt && (
+   660→        <Card className="border-brand-gold/30 bg-brand-gold/5">
+   661→          <CardHeader className="pb-3">
+   662→            <CardTitle className="text-sm flex items-center gap-2">
+   663→              <Wallet className="h-4 w-4 text-brand-gold" /> Earning Status
+   664→            </CardTitle>
+   665→          </CardHeader>
+   666→          <CardContent className="pt-0">
+   667→            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+   668→              <div className="flex items-center gap-3">
+   669→                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-gold/20 text-brand-gold">
+   670→                  <TrendingUp className="h-5 w-5" />
+   671→                </div>
+   672→                <div>
+   673→                  <p className="text-sm font-medium text-brand-brown">{wt.description}</p>
+   674→                  <p className="text-xs text-muted-foreground">
+   675→                    Recorded on {formatDate(wt.createdAt)}
+   676→                  </p>
+   677→                </div>
+   678→              </div>
+   679→              <div className="flex flex-col sm:items-end">
+   680→                <span className="text-lg font-bold text-brand-brown">{formatEGP(wt.amount)}</span>
+   681→                {wt.status === 'PENDING' && (
+   682→                  <Badge variant="outline" className="mt-1 border-primary/40 text-primary bg-primary/10">
+   683→                    <Clock className="h-3 w-3 mr-0.5" /> Pending — available after delivery
+   684→                  </Badge>
+   685→                )}
+   686→                {wt.status === 'AVAILABLE' && (
+   687→                  <Badge className="mt-1 bg-emerald-100 text-emerald-800 border border-emerald-300">
+   688→                    <Check className="h-3 w-3 mr-0.5" /> Available in wallet
+   689→                  </Badge>
+   690→                )}
+   691→                {wt.status === 'COMPLETED' && (
+   692→                  <Badge className="mt-1 bg-emerald-100 text-emerald-800 border border-emerald-300">
+   693→                    <Check className="h-3 w-3 mr-0.5" /> Completed
+   694→                  </Badge>
+   695→                )}
+   696→                {wt.status === 'CANCELLED' && (
+   697→                  <Badge className="mt-1 bg-gray-200 text-gray-700 border border-gray-400">
+   698→                    <XCircle className="h-3 w-3 mr-0.5" /> Cancelled
+   699→                  </Badge>
+   700→                )}
+   701→              </div>
+   702→            </div>
+   703→            <p className="text-xs text-muted-foreground mt-3">
+   704→              Earnings become available in your wallet once the order is delivered.
+   705→            </p>
+   706→          </CardContent>
+   707→        </Card>
+   708→      )}
+   709→
+   710→      {/* CTA - related actions */}
+   711→      <div className="flex flex-wrap gap-2">
+   712→        <Button variant="outline" onClick={() => setView('my-orders')}>
+   713→          <ArrowLeft className="h-4 w-4" /> Back to Orders
+   714→        </Button>
+   715→        <Button
+   716→          variant="outline"
+   717→          onClick={() => setView('marketplace')}
+   718→          className="border-brand-gold/40 text-brand-brown hover:bg-brand-gold/5"
+   719→        >
+   720→          <ShoppingBag className="h-4 w-4" /> Browse Marketplace
+   721→        </Button>
+   722→        {wt && wt.status === 'AVAILABLE' && (
+   723→          <Button
+   724→            onClick={() => setView('wallet')}
+   725→            className="bg-brand-gold text-brand-brown hover:bg-brand-gold/90"
+   726→          >
+   727→            <Wallet className="h-4 w-4" /> Go to Wallet
+   728→          </Button>
+   729→        )}
+   730→      </div>
+   731→
+   732→      {/* Cancel Dialog */}
+   733→      <AlertDialog open={cancelOpen} onOpenChange={setCancelOpen}>
+   734→        <AlertDialogContent>
+   735→          <AlertDialogHeader>
+   736→            <AlertDialogTitle>Cancel this order?</AlertDialogTitle>
+   737→            <AlertDialogDescription>
+   738→              This action cannot be undone. The order will be marked as cancelled and any pending
+   739→              earnings will be reversed. Please provide a reason.
+   740→            </AlertDialogDescription>
+   741→          </AlertDialogHeader>
+   742→          <div className="py-2">
+   743→            <Label htmlFor="cancel-reason" className="text-sm font-medium">
+   744→              Cancellation reason <span className="text-destructive">*</span>
+   745→            </Label>
+   746→            <Textarea
+   747→              id="cancel-reason"
+   748→              rows={3}
+   749→              value={cancelReason}
+   750→              onChange={(e) => setCancelReason(e.target.value)}
+   751→              placeholder="Why are you cancelling this order?"
+   752→              className="mt-1.5"
+   753→            />
+   754→          </div>
+   755→          <AlertDialogFooter>
+   756→            <AlertDialogCancel disabled={cancelling}>Keep Order</AlertDialogCancel>
+   757→            <AlertDialogAction
+   758→              onClick={(e) => {
+   759→                e.preventDefault()
+   760→                handleCancel()
+   761→              }}
+   762→              disabled={cancelling}
+   763→              className="bg-brand-red text-white hover:bg-brand-red/90"
+   764→            >
+   765→              {cancelling ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
+   766→              Cancel Order
+   767→            </AlertDialogAction>
+   768→          </AlertDialogFooter>
+   769→        </AlertDialogContent>
+   770→      </AlertDialog>
+   771→    </div>
+   772→  )
+   773→}
+   774→

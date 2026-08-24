@@ -1,6 +1,7 @@
 'use client'
 
 import { useUIStore, MarketerView } from '@/stores/ui-store'
+import { useT } from '@/hooks/use-t'
 import { cn } from '@/lib/utils'
 import { Sparkles, X } from 'lucide-react'
 import {
@@ -15,19 +16,20 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
-const navItems: { view: MarketerView; label: string; icon: any }[] = [
-  { view: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { view: 'marketplace', label: 'Marketplace', icon: Store },
-  { view: 'my-orders', label: 'My Orders', icon: ShoppingCart },
-  { view: 'create-commission-order', label: 'Commission Order', icon: PlusCircle },
-  { view: 'wallet', label: 'Wallet', icon: Wallet },
-  { view: 'analytics', label: 'Analytics', icon: BarChart3 },
-  { view: 'notifications', label: 'Notifications', icon: Bell },
-  { view: 'profile', label: 'Profile', icon: User },
+const navItems: { view: MarketerView; labelKey: string; icon: any }[] = [
+  { view: 'dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard },
+  { view: 'marketplace', labelKey: 'nav.marketplace', icon: Store },
+  { view: 'my-orders', labelKey: 'nav.myOrders', icon: ShoppingCart },
+  { view: 'create-commission-order', labelKey: 'nav.commissionOrder', icon: PlusCircle },
+  { view: 'wallet', labelKey: 'nav.wallet', icon: Wallet },
+  { view: 'analytics', labelKey: 'nav.analytics', icon: BarChart3 },
+  { view: 'notifications', labelKey: 'common.notifications', icon: Bell },
+  { view: 'profile', labelKey: 'common.profile', icon: User },
 ]
 
 export function MarketerSidebar() {
   const { view, setView, setSidebarOpen } = useUIStore()
+  const { t } = useT()
 
   return (
     <div className="flex h-full flex-col bg-brand-brown text-brand-cream">
@@ -39,7 +41,7 @@ export function MarketerSidebar() {
           </div>
           <div>
             <p className="text-sm font-bold leading-tight">Bosy</p>
-            <p className="text-[10px] uppercase tracking-wider text-brand-gold">Affiliate</p>
+            <p className="text-[10px] uppercase tracking-wider text-brand-gold">{t('auth.brandTagline')}</p>
           </div>
         </div>
         <Button
@@ -69,7 +71,7 @@ export function MarketerSidebar() {
               )}
             >
               <Icon className="h-4 w-4 shrink-0" />
-              <span className="truncate">{item.label}</span>
+              <span className="truncate">{t(item.labelKey)}</span>
             </button>
           )
         })}
@@ -78,8 +80,8 @@ export function MarketerSidebar() {
       {/* Footer */}
       <div className="border-t border-white/10 p-4">
         <div className="rounded-lg bg-white/5 p-3">
-          <p className="text-xs text-brand-cream/60">Marketer Portal</p>
-          <p className="mt-0.5 text-sm font-semibold text-brand-gold">Bosy Affiliate v1.0</p>
+          <p className="text-xs text-brand-cream/60">{t('role.marketerPortal')}</p>
+          <p className="mt-0.5 text-sm font-semibold text-brand-gold">{t('footer.version')}</p>
         </div>
       </div>
     </div>

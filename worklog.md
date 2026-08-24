@@ -540,3 +540,273 @@ Stage Summary:
 - Brand styling consistent (gold/brown/red/cream palette)
 - Dev server running on port 3000
 - Ready for production use
+
+---
+Task ID: i18n-admin
+Agent: Subagent A (Admin Views i18n)
+Task: Translate all admin view components to use the i18n system (English + Arabic)
+
+Work Log:
+- Read worklog.md to understand prior work (foundation, schema, API, app shell already built; i18n system already in place via `src/lib/i18n.ts`, `src/stores/i18n-store.ts`, `src/hooks/use-t.ts`, shared status-badges already use `useT()` internally).
+- Read all 8 target admin components to inventory the strings needing translation:
+  - admin-dashboard.tsx (KPI cards, charts, best sellers, most viewed, recent marketers table, QuickStatRow helper)
+  - admin-products.tsx (CRUD dialog, table, filters, toast messages, alert dialog)
+  - admin-categories.tsx (CRUD dialog, table, filters, toasts)
+  - admin-offers.tsx (CRUD dialog, table, status badges, percentage/fixed types)
+  - admin-marketers.tsx (large component: KPI cards, status filter, table, details dialog with wallet breakdown + orders table, confirmation alert dialog with action notices, action verbs)
+  - admin-orders.tsx (largest: KPIs, filters, table, detailed dialog with customer/product/financial/shipping sections, action forms for reject/ship/fail/return/cancel, payment status update)
+  - admin-commission-orders.tsx (table, info banner, details dialog with approve flow, reject flow, processed status message)
+  - admin-payments.tsx (KPIs, filters, table with inline payment-status Select)
+- Audited the existing `src/lib/i18n.ts` keys and identified ~150 new keys needed for: dashboard extras (charts descriptions, empty states, snapshot labels), product/category/offer dialog texts & hints, marketer wallet breakdown labels & confirmation dialog structure, order financial labels, commission-orders info banner & approve-flow texts, payment column headers & success toasts, plus common keys (filter, reset, clearFilters, processing, viewDetails, openActions).
+- Added new translation keys to `src/lib/i18n.ts` for BOTH `en` and `ar` blocks, following the existing namespace pattern (admin.dashboard.*, admin.products.*, admin.categories.*, admin.offers.*, admin.marketers.*, admin.orders.*, admin.commissionOrders.*, admin.payments.*, common.*).
+- Rewrote all 8 admin components, replacing every hardcoded English string with `t('key')` calls. For each component:
+  - Imported `useT` from `@/hooks/use-t` and obtained `{ t, locale }`.
+  - Used `formatEGP(amount, locale)`, `formatNumber(n, locale)`, `formatDate(date, locale)`, `formatDateTime(date, locale)` for locale-aware formatting.
+  - Translated PageHeader titles & descriptions, KPI titles/subtitles, table column headers, dialog titles/descriptions, form labels & placeholders, button labels, toast success/error messages, empty-state titles & descriptions, confirmation dialog text.
+  - Reused existing status-badge components (`OrderStatusBadge`, `PaymentStatusBadge`, `MarketerStatusBadge`) without modification since they already translate internally.
+  - Translated governorate names in customer data display using `t('governorate.' + governorateName)`.
+  - Translated status Select options using `t('status.order.' + status)`, `t('status.payment.' + status)`, `t('orderType.' + type)`, `t('paymentMethod.' + method)`, `t('status.shipping.' + status)`.
+- Refactored `admin-marketers.tsx` confirmation dialog: replaced free-form verb interpolation with status-driven translations:
+  - `getActionLabel(actionType)` → maps to `admin.marketers.actions.{approve,reject,activate,deactivate,reapprove}`
+  - `getSuccessToastKey(status)` → maps to `admin.marketers.{approved,rejected,activated,deactivated}`
+  - Confirmation dialog title & body now use `t('admin.marketers.confirmVerb', { verb })` and `t('admin.marketers.confirmActionQuestion', { verb, name })` with proper Arabic word order.
+  - Notice messages use dedicated keys (`rejectNotice`, `approveNotice`, `deactivateNotice`).
+- Applied RTL physical→logical property replacements in every component:
+  - `left-3` → `start-3`, `right-3` → `end-3` (search icons inside Input)
+  - `pl-9` → `ps-9` (Input padding for search icon)
+  - `pr-3` → `pe-3` (label container padding inside bordered toggle rows)
+  - `ml-1` → `ms-1`, `ml-2` → `ms-2`, `mr-0.5` → `me-0.5`, `mr-2` → `me-2` (badge & icon margins)
+  - `text-right` → `text-end` (table cells, customer info values)
+- Marked LTR-preserved content with `dir="ltr"`:
+  - Order numbers (e.g., `BA-10001`), tracking numbers, customer reference codes
+  - Email addresses, phone numbers
+  - Currency-formatted values rendered with `formatEGP(..., locale)` (Arabic numerals render correctly inside `dir="ltr"` spans so the EGP suffix stays adjacent to the number)
+  - Font-mono text (order #, reference, tracking)
+- Ran `bun run lint` — passed with no errors.
+- Verified dev server log shows successful page reloads and 200 responses on admin API endpoints after the file edits.
+
+Stage Summary:
+- All 8 admin view components are now fully internationalized (English + Arabic).
+- ~150 new translation keys added to `src/lib/i18n.ts` (en + ar), following the existing naming pattern.
+- RTL handling: physical properties replaced with logical ones (`start/end`, `ps/pe`, `ms/me`, `text-end`); LTR-preserved content (emails, phones, order numbers, currency amounts) wrapped in `dir="ltr"` spans.
+- Locale-aware formatting: `formatEGP`, `formatNumber`, `formatDate`, `formatDateTime` now receive the active `locale` from `useT()` everywhere.
+- Status badges (OrderStatusBadge, PaymentStatusBadge, MarketerStatusBadge) untouched and continue to translate themselves via their internal `useT()` call.
+- All CRUD logic, API calls, state management, and component functionality preserved — only string rendering and RTL property names changed.
+- `bun run lint` passes with zero errors.
+
+Files modified (9 total):
+- `/home/z/my-project/src/lib/i18n.ts` (added ~150 en + 150 ar new keys)
+- `/home/z/my-project/src/components/admin/admin-dashboard.tsx`
+- `/home/z/my-project/src/components/admin/admin-products.tsx`
+- `/home/z/my-project/src/components/admin/admin-categories.tsx`
+- `/home/z/my-project/src/components/admin/admin-offers.tsx`
+- `/home/z/my-project/src/components/admin/admin-marketers.tsx`
+- `/home/z/my-project/src/components/admin/admin-orders.tsx`
+- `/home/z/my-project/src/components/admin/admin-commission-orders.tsx`
+- `/home/z/my-project/src/components/admin/admin-payments.tsx`
+
+Work record also saved to `/home/z/my-project/agent-ctx/i18n-admin-Subagent-A.md`.
+
+---
+Task ID: i18n-marketer
+Agent: Subagent B (Marketer Views i18n)
+Task: Translate all marketer view components to use the i18n system (English + Arabic)
+
+Work Log:
+- Read worklog.md to understand prior work (foundation + i18n-admin task already complete; i18n system + dictionary in place via `src/lib/i18n.ts`, `src/stores/i18n-store.ts`, `src/hooks/use-t.ts`; shared `OrderStatusBadge`, `PaymentStatusBadge`, `MarketerStatusBadge` already translate internally via `useT()`).
+- Read all 12 target marketer components to inventory English strings:
+  - marketer-dashboard.tsx (greeting + KPIs + wallet hero + earnings chart + status pie + top products + recent orders + quick actions + QuickAction helper)
+  - marketplace.tsx (filters + featured section + product card + skeleton + empty state)
+  - product-details.tsx (image gallery + product info card + profit calculator + offers grid)
+  - create-product-order.tsx (product summary + pricing section + payment method radios + customer data form + order summary sidebar)
+  - create-commission-order.tsx (info banner + requested product section + pricing + customer data + summary sidebar)
+  - my-orders.tsx (KPIs + tab filters + search + orders table with type/customer/selling/profit/status/payment/date columns)
+  - order-details.tsx (rejection/cancellation banners + cancel CTA + commission pending notice + lifecycle timeline + customer/product cards + financial breakdown + shipping info + wallet txn + cancel dialog)
+  - marketer-wallet.tsx (hero wallet card + stats + how-earnings-work note + transaction history table with type filter)
+  - marketer-earnings.tsx (balance KPIs + info note + breakdown pie + withdrawn/pending tiles + recent earnings table)
+  - marketer-analytics.tsx (4 KPI cards + orders+earnings combo chart + status distribution pie + top products table + performance summary)
+  - marketer-notifications.tsx (3 KPI cards + type filter + unread toggle + notification card list with relative time)
+  - marketer-profile.tsx (profile card + personal info + location + change password + account status + approval flow stepper + demo notice)
+- Audited `src/lib/i18n.ts` and identified ~250 new keys needed across namespaces: marketer.dashboard.*, marketplace.*, productDetails.*, createProductOrder.*, createCommissionOrder.*, myOrders.*, orderDetails.*, wallet.*, earnings.*, marketerAnalytics.*, marketerNotifications.*, profile.*, plus new common.* keys (saving, updating, justNow, mAgo, hAgo, dAgo, wAgo, moAgo, yAgo, tryAgainLater).
+- Added new translation keys to `src/lib/i18n.ts` for BOTH `en` and `ar` blocks, organized into named sections (Common: Async + Relative Time, Marketer Dashboard (extended), Marketplace (extended), Product Details (extended), Create Product Order (extended), Create Commission Order (extended), My Orders (extended), Order Details (extended), Wallet (extended), Earnings (extended), Marketer Analytics (extended), Marketer Notifications (extended), Profile (extended)) — inserted right before the `// ===== Order Statuses =====` section so all extensions live together.
+- Rewrote all 12 marketer components, replacing every hardcoded English string with `t('key')` calls. For each component:
+  - Imported `useT` from `@/hooks/use-t` and obtained `{ t, locale }`.
+  - Used `formatEGP(amount, locale)`, `formatNumber(n, locale)`, `formatDate(date, locale)`, `formatDateTime(date, locale)` for locale-aware formatting — and wrapped the formatted output in `<span dir="ltr">` for currencies, order numbers, phone numbers, and email addresses so the EGP suffix stays adjacent to the number and emails/phones/BA-IDs render correctly in RTL.
+  - Translated PageHeader titles & descriptions, KPI titles/subtitles, chart titles & series names & tooltips, table column headers, dialog titles/descriptions, form labels & placeholders & error messages, button labels, toast success/error messages, empty-state titles & descriptions, lifecycle step labels (use `t('status.order.' + stepKey)` for the timeline), confirmation dialog text.
+  - Reused existing status-badge components (`OrderStatusBadge`, `PaymentStatusBadge`, `MarketerStatusBadge`) without modification — they translate themselves internally.
+  - Translated governorate names in customer data display using `t('governorate.' + governorateName)` (e.g., orderDetails customer city card, create-order Select options, profile location Select).
+  - Translated order type / payment method display using `t('orderType.' + type)` / `t('paymentMethod.' + method)` and their `.short` variants for compact badges.
+  - Translated wallet transaction type using `t('wallet.types.' + type.toLowerCase())` (covers earning/withdrawal/adjustment/reversal).
+  - Translated wallet transaction status using `t('status.transaction.' + status)`.
+  - Translated shipping status using `t('status.shipping.' + status)`.
+  - In marketer-notifications.tsx, refactored `relativeTime()` into a `useRelativeTime()` hook so it can access `t()` for "just now"/"Xm ago"/"Xh ago"/"Xd ago"/"Xw ago"/"Xmo ago"/"Xy ago" translations.
+  - In marketer-notifications.tsx, refactored `TYPE_CONFIG` to use `labelKey` (translation key) instead of a hardcoded `label`, so type badges translate via `t(config.labelKey)`.
+- Applied RTL physical→logical property replacements in every component:
+  - `left-3` → `start-3`, `right-3` → `end-3` (search icons inside Input, profile field icons, product image badges)
+  - `pl-9` → `ps-9` (Input padding for search/field icons)
+  - `pr-9` → `pe-9` (Input padding for password eye toggle)
+  - `pr-3` → `pe-3` (label container padding inside bordered toggle rows)
+  - `ml-1` → `ms-1`, `ml-2` → `ms-2`, `mr-0.5` → `me-0.5`, `mr-2` → `me-2` (badge & icon margins throughout)
+  - `text-right` → `text-end` (table cells, customer info values, profit/amount values in top-products list)
+  - `right-4` → `end-4` (decorative wallet icon in hero cards)
+  - `left-2` → `start-2`, `right-2` → `end-2` (featured badge on product cards)
+  - `left-0` → `start-0`, `right-0` → `end-0` (none needed here)
+  - `-ml-2` → `-ms-2` (back-button negative margin)
+- Marked LTR-preserved content with `dir="ltr"`:
+  - Order numbers (e.g., `BA-10001`), tracking numbers, customer reference codes — on every `<span className="font-mono">` and similar
+  - Email addresses, phone numbers — every place they appear (profile card, customer info, customer form inputs)
+  - Currency-formatted values rendered with `formatEGP(..., locale)` — wrapped in `<span dir="ltr">` so Arabic numerals stay adjacent to "ج.م" suffix
+  - Profit/amount tabular values in tables (e.g., recent orders table Profit column, wallet transactions Amount column)
+  - Password input fields (so asterisks don't render in RTL order)
+- Fixed duplicate-key error in i18n.ts: `common.view` already existed in the common section, so removed the duplicate I added in the new extension block (both en + ar).
+- Ran `bun run lint` → 0 errors, 0 warnings.
+- Ran `npx tsc --noEmit` → 0 errors in the 12 modified marketer component files + i18n.ts (all remaining tsc errors are pre-existing out-of-scope files: scripts/seed.ts, examples/websocket/*, skills/*).
+- Verified dev.log shows clean recompiles + 200 responses on marketer API endpoints after the file edits (no compile errors in marketer views).
+
+Stage Summary:
+- All 12 marketer view components are now fully internationalized (English + Arabic).
+- ~250 new translation keys added to `src/lib/i18n.ts` (en + ar), organized into clearly-labeled `(extended)` sections per namespace, following the existing naming pattern.
+- RTL handling: physical properties replaced with logical ones (`start/end`, `ps/pe`, `ms/me`, `text-end`); LTR-preserved content (emails, phones, order numbers, currency amounts, password fields) wrapped in `dir="ltr"` spans.
+- Locale-aware formatting: `formatEGP`, `formatNumber`, `formatDate`, `formatDateTime` now receive the active `locale` from `useT()` everywhere in the marketer views.
+- Status badges (OrderStatusBadge, PaymentStatusBadge, MarketerStatusBadge) untouched and continue to translate themselves via their internal `useT()` call.
+- Lifecycle timeline in order-details.tsx now translates each step via `t('status.order.' + stepKey)` (Pending → Approve → Prepare → Ship → Out for delivery → Delivered).
+- Wallet transaction types translated via `t('wallet.types.' + type.toLowerCase())`; transaction statuses via `t('status.transaction.' + status)`.
+- Notifications: relative time now localized via `useRelativeTime()` hook using common.justNow/mAgo/hAgo/dAgo/wAgo/moAgo/yAgo keys; notification type labels translated via TYPE_CONFIG.labelKey indirection.
+- All CRUD logic, API calls (fetch('/api/...')), state management (useUIStore setView, useAuthStore setUser), navigation, form validation, and component functionality preserved — only string rendering, locale-aware formatting, and RTL property names changed.
+- `bun run lint` passes with zero errors; `npx tsc --noEmit` reports zero errors for the modified files (i18n.ts + 12 marketer components).
+
+Files modified (13 total):
+- `/home/z/my-project/src/lib/i18n.ts` (added ~250 en + ~250 ar new keys, organized into 13 extended sections + Common: Async + Relative Time)
+- `/home/z/my-project/src/components/marketer/marketer-dashboard.tsx`
+- `/home/z/my-project/src/components/marketer/marketplace.tsx`
+- `/home/z/my-project/src/components/marketer/product-details.tsx`
+- `/home/z/my-project/src/components/marketer/create-product-order.tsx`
+- `/home/z/my-project/src/components/marketer/create-commission-order.tsx`
+- `/home/z/my-project/src/components/marketer/my-orders.tsx`
+- `/home/z/my-project/src/components/marketer/order-details.tsx`
+- `/home/z/my-project/src/components/marketer/marketer-wallet.tsx`
+- `/home/z/my-project/src/components/marketer/marketer-earnings.tsx`
+- `/home/z/my-project/src/components/marketer/marketer-analytics.tsx`
+- `/home/z/my-project/src/components/marketer/marketer-notifications.tsx`
+- `/home/z/my-project/src/components/marketer/marketer-profile.tsx`
+
+Work record also saved to `/home/z/my-project/agent-ctx/i18n-marketer-Subagent-B.md`.
+
+---
+Task ID: i18n-admin-2
+Agent: Subagent C (Remaining Admin Views i18n)
+Task: Translate remaining admin view components (shipping, earnings, analytics, notifications, audit-logs, settings)
+
+Work Log:
+- Read worklog.md to understand prior work (foundation + i18n-admin + i18n-marketer tasks complete; i18n system already in place via `src/lib/i18n.ts`, `src/stores/i18n-store.ts`, `src/hooks/use-t.ts`; shared `OrderStatusBadge`, `PaymentStatusBadge`, `MarketerStatusBadge` already translate internally via `useT()`).
+- Read all 6 target admin components to inventory the English strings needing translation:
+  - admin-shipping.tsx (KPI cards, search/filter, table with shipping status badges, edit dialog with company/tracking/status/notes form, quick-action buttons: Ship/Out/Delivered/Fail)
+  - admin-earnings.tsx (4 KPI cards, earnings bar chart, top-earners list, all-wallet-transactions table with type/status filters)
+  - admin-analytics.tsx (4 KPI cards, revenue/orders area chart, order-status pie chart, top-products bar chart, best-selling & most-viewed tables, marketer-performance summary tiles)
+  - admin-notifications.tsx (3 KPI cards, type filter, unread-only toggle, notification card list with relative time + mark-read actions, mark-all-as-read)
+  - admin-audit-logs.tsx (3 KPI cards, search + action/entity filters, logs table with tone-coded action badges, old→new value change column, dynamic filter options from data)
+  - admin-settings.tsx (PageHeader + unsaved-changes badge, demo-notice card, 3 tabs: Platform (general settings + feature toggles), Commission (read-only explainer cards with profit formulas), System Info (app info + DB status + live record counts))
+- Audited `src/lib/i18n.ts` and identified ~190 new keys needed across namespaces: admin.shipping.*, admin.earnings.*, admin.analytics.*, admin.notifications.*, admin.auditLogs.*, admin.settings.* (commission.*, system.*), admin.kpi.* (totalEarnings, totalNotifications, read, recentActivity, entitiesTracked).
+- Updated the existing subtitle keys for each of the 6 sections in BOTH en and ar blocks so they match the component text (e.g., `admin.shipping.subtitle` from "Track shipments and delivery status" → "Track shipments, manage couriers and update delivery status").
+- Added new translation keys to `src/lib/i18n.ts` for BOTH en and ar blocks, organized into clearly-labeled sections: Admin Shipping (extended), Admin Earnings (extended), Admin Analytics (extended), Admin Notifications (extended), Admin Audit Logs (extended), Admin Settings (extended). Each section inserted right after the existing `admin.settings.system.records` key, before the Marketer Dashboard section.
+- Rewrote all 6 admin components, replacing every hardcoded English string with `t('key')` calls. For each component:
+  - Imported `useT` from `@/hooks/use-t` and obtained `{ t, locale }`.
+  - Used `formatEGP(amount, locale)`, `formatNumber(n, locale)`, `formatDate(date, locale)`, `formatDateTime(date, locale)` for locale-aware formatting.
+  - Translated PageHeader titles & descriptions, KPI titles/subtitles, chart titles & series names & tooltips, table column headers, dialog titles/descriptions, form labels & placeholders, button labels & tooltips, toast success/error messages, empty-state titles & descriptions, filter labels & options, confirmation dialog text.
+  - Reused existing status-badge components where applicable (`OrderStatusBadge`) without modification — they translate themselves internally.
+  - Translated shipping status Select options using `t('status.shipping.' + status)`.
+  - Translated wallet transaction types using `t('wallet.types.' + type.toLowerCase())` and statuses using `t('status.transaction.' + status)`.
+  - Translated order-type short badges using `t('orderType.COMMISSION.short')`.
+  - Translated audit-log actions using `t('audit.' + action)` with a `prettyAction(action)` fallback (when translation key doesn't exist, falls back to "Approve Order"-style title-cased display so the dropdown & table still render correctly).
+  - Translated notification type labels via `TYPE_CONFIG.labelKey` indirection (labelKey → `notification.type.{ORDER_STATUS|EARNING|REGISTRATION|SYSTEM}`).
+- Refactored `relativeTime()` helper functions in admin-notifications.tsx and admin-audit-logs.tsx into `useRelativeTime()` hooks so they can access `t()` for "just now" / "Xm ago" / "Xh ago" / "Xd ago" / "Xw ago" / "Xmo ago" translations (matching the pattern Subagent B used in marketer-notifications).
+- Refactored admin-notifications.tsx `TYPE_CONFIG` to use `labelKey` (translation key) instead of hardcoded `label`, so notification type badges translate via `t(config.labelKey)`.
+- Refactored admin-notifications.tsx `TYPE_FILTER_OPTIONS` array → `TYPE_FILTER_VALUES` array + `useTypeFilterLabel()` hook that maps each value to its translated label.
+- Renamed inner `t` (transaction) variable in admin-earnings.tsx's `filteredTxns.map((t) => ...)` callback to `txn` so it doesn't shadow the outer `t` translation function (which is called inside the map for type/status labels).
+- Applied RTL physical→logical property replacements in every component:
+  - `left-3` → `start-3` (search icons inside Input)
+  - `pl-9` → `ps-9` (Input padding for search/field icons)
+  - `ml-1` → `ms-1`, `ml-2` → `ms-2`, `mr-0.5` → `me-0.5`, `mr-2` → `me-2` (badge & icon margins, including the `/` separator in active/total marketer ratio and the brand-brown Save button icon)
+  - `text-right` → `text-end` (table cells, marketer info values, profit/amount values, EGP-amount text alignment in summary tiles)
+- Marked LTR-preserved content with `dir="ltr"`:
+  - Order numbers (e.g., `BA-10001`), tracking numbers, customer reference codes, entity IDs (#ABC12345), audit-log value change columns (old/new values)
+  - Email addresses, phone numbers
+  - Currency-formatted values rendered with `formatEGP(..., locale)` — wrapped in `dir="ltr"` spans so Arabic numerals stay adjacent to "ج.م" suffix
+  - Font-mono text (order #, tracking, related-entity type/ID, dates/datetimes)
+  - Code-style formulas in commission explainer (e.g., `profit = sellingPrice − finalPrice`)
+  - Settings input fields where LTR is natural (support email, currency code, schema path)
+- Ran `bun run lint` → 0 errors, 0 warnings.
+- Ran `npx tsc --noEmit` → 0 errors in the 6 modified component files + i18n.ts (all remaining tsc errors are pre-existing out-of-scope files: scripts/seed.ts, src/app/api/orders/[id]/status/route.ts, src/app/api/wallet/route.ts, examples/*, skills/*).
+- Verified dev.log shows clean recompiles (`✓ Compiled in 518ms`) and 200 responses on admin API endpoints (/api/notifications, /api/wallet, /api/wallet/transactions, /api/analytics/admin, PATCH /api/notifications/{id}/read) after the file edits.
+
+Stage Summary:
+- All 6 remaining admin view components are now fully internationalized (English + Arabic).
+- ~190 new translation keys added to `src/lib/i18n.ts` (en + ar), organized into 6 clearly-labeled extended sections, following the existing naming pattern.
+- 6 existing subtitle keys updated in BOTH en and ar blocks to match the actual PageHeader description text used in each component.
+- RTL handling: physical properties replaced with logical ones (`start/end`, `ps/pe`, `ms/me`, `text-end`); LTR-preserved content (emails, phones, order numbers, currency amounts, audit-log values, code formulas) wrapped in `dir="ltr"` spans.
+- Locale-aware formatting: `formatEGP`, `formatNumber`, `formatDate`, `formatDateTime` now receive the active `locale` from `useT()` everywhere in these 6 views.
+- Status badges (`OrderStatusBadge`) untouched and continue to translate themselves via their internal `useT()` call.
+- Audit-log actions translated via `t('audit.' + action)` with `prettyAction()` fallback for unknown actions; notification type labels via TYPE_CONFIG.labelKey indirection; wallet transaction types via `t('wallet.types.' + type.toLowerCase())`; transaction statuses via `t('status.transaction.' + status)`.
+- Settings tabs: `t('admin.settings.tab.platform')` / `commission` / `systemInfo`.
+- Relative time in notifications + audit-logs now localized via `useRelativeTime()` hook using common.justNow/mAgo/hAgo/dAgo/wAgo/moAgo keys.
+- All CRUD logic, API calls (fetch('/api/...')), state management (useState/useEffect/useMemo/useCallback), form handling, tab navigation, localStorage persistence, and component functionality preserved — only string rendering, locale-aware formatting, and RTL property names changed.
+- `bun run lint` passes with zero errors; `npx tsc --noEmit` reports zero errors for the modified files.
+
+Files modified (7 total):
+- `/home/z/my-project/src/lib/i18n.ts` (added ~190 en + ~190 ar new keys, updated 6 subtitle keys × 2 langs)
+- `/home/z/my-project/src/components/admin/admin-shipping.tsx`
+- `/home/z/my-project/src/components/admin/admin-earnings.tsx`
+- `/home/z/my-project/src/components/admin/admin-analytics.tsx`
+- `/home/z/my-project/src/components/admin/admin-notifications.tsx`
+- `/home/z/my-project/src/components/admin/admin-audit-logs.tsx`
+- `/home/z/my-project/src/components/admin/admin-settings.tsx`
+
+Work record also saved to `/home/z/my-project/agent-ctx/i18n-admin-2-Subagent-C.md`.
+
+---
+Task ID: i18n-complete
+Agent: Main (Claude)
+Task: Add Arabic language support with full RTL
+
+Work Log:
+- Created comprehensive i18n system:
+  - /src/lib/i18n.ts — 400+ translation keys for English + Arabic
+  - /src/stores/i18n-store.ts — Zustand store (persisted to localStorage)
+  - /src/hooks/use-t.ts — useT() hook returning { t, locale, setLocale, toggleLocale, dir, isRTL, isArabic }
+- Added Arabic font (Cairo) via next/font in layout.tsx
+- Created I18nInit component to apply dir/lang attributes to <html>
+- Added RTL styles in globals.css (logical properties, font smoothing, .keep-ltr helper)
+- Built LanguageSwitcher component (dropdown with 🇬🇧 English / 🇪🇬 العربية)
+- Translated shell components: app-shell, app-header (with language switcher), admin-sidebar, marketer-sidebar
+- Translated auth components: auth-screen, login-form, register-form (including pending/rejected approval screens)
+- Translated shared components: status-badges (uses t() internally), status-config (locale-aware formatEGP/formatDate/formatDateTime)
+- Made all formatters locale-aware: formatEGP(1500, 'ar') → "١٬٥٠٠ ج.م", formatDate(date, 'ar') → "٢٣ أغسطس ٢٠٢٦"
+- Delegated translation of 14 admin views + 12 marketer views to 3 subagents (parallel)
+- Fixed pre-existing Prisma error (include: { wallet: undefined } → walletTransaction: true)
+- Converted all physical CSS properties to logical (left→start, right→end, pl→ps, ml→ms, text-left→text-start)
+
+Browser Verification (Agent Browser):
+- Login page: ✓ Language switcher visible, switches to Arabic instantly
+- RTL: ✓ dir="rtl" and lang="ar" applied to <html> element
+- Arabic font: ✓ Cairo font loads for Arabic
+- Marketer Dashboard: ✓ Full Arabic (لوحة التحكم, الرصيد المتاح, طلباتي, etc.)
+- Marketplace: ✓ Full Arabic (المتجر, المنتجات المميّزة, سوّق button, عرض التفاصيل)
+- Create Product Order: ✓ Full Arabic form (سعر البيع, رسوم الشحن, الدفع عند الاستلام, عربون, اسم العميل, المحافظة, etc.)
+- Order Details: ✓ Full Arabic (العودة لطلباتي, إلغاء الطلب, تصفّح المتجر)
+- Admin Dashboard: ✓ Full Arabic (مدير النظام, table columns translated, dates in Arabic format)
+- Admin Products: ✓ Full Arabic (المنتجات, إضافة منتج, كل الأقسام, column headers)
+- Admin Orders: ✓ Full Arabic (كل الطلبات, رقم الطلب, العميل, سعر البيع, الربح, الحالة, الدفع)
+- Currency: ✓ Arabic numerals (٣٠٠ ج.م = 300 EGP, ٣٬٥٠٠ ج.م = 3,500 EGP)
+- Dates: ✓ Arabic format (٢٣ أغسطس ٢٠٢٦ = 23 Aug 2026)
+- Status badges: ✓ Translated (معلّق=Pending, معتمد=Approved, مرفوض=Rejected, تم الشحن=Shipped, غير مدفوع=Unpaid)
+- Language toggle: ✓ Switches between EN/AR instantly, direction flips LTR↔RTL
+- LTR content preserved: ✓ Emails, phone numbers, order numbers (BA-10001) stay LTR in RTL mode
+
+Stage Summary:
+- Full bilingual support (English + Arabic) with RTL layout
+- 400+ translation keys covering every UI string
+- Language preference persists across sessions (localStorage)
+- All 26 view components translated by 3 subagents
+- All currency/date/number formatting is locale-aware (Arabic numerals + Arabic month names)
+- Zero lint errors, zero runtime errors
+- Ready for production
